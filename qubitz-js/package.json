@@ -1,6 +1,6 @@
 {
-  "name": "qubitz",
-  "version": "0.0.2",
+  "name": "@bayramkotan/qubitz",
+  "version": "0.0.3",
   "description": "Learn how quantum computers work — single-qubit state-vector core (gates, Bloch sphere, measurement) from the qubitz project",
   "type": "module",
   "main": "index.js",
@@ -35,6 +35,9 @@
   },
   "bugs": {
     "url": "https://github.com/bayramkotan/qubitz/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "node": ">=18"

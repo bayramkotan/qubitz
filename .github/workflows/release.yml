@@ -94,9 +94,10 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          N=$(node -p "require('./package.json').name")
           V=$(node -p "require('./package.json').version")
-          if npm view "qubitz@$V" version >/dev/null 2>&1; then
-            echo "qubitz@$V is already on npm — skipping"
+          if npm view "$N@$V" version >/dev/null 2>&1; then
+            echo "$N@$V is already on npm — skipping"
           else
             npm publish --access public
           fi

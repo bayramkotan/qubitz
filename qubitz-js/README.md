@@ -1,14 +1,14 @@
-# qubitz (JavaScript)
+# @bayramkotan/qubitz (JavaScript)
 
 Single-qubit state-vector core from **[qubitz](https://github.com/bayramkotan/qubitz)** — the interactive app that teaches how quantum computers work.
 Same gates and the same numbers as the Python app.
 
 ```bash
-npm install qubitz
+npm install @bayramkotan/qubitz
 ```
 
 ```js
-import { Qubit } from "qubitz";
+import { Qubit } from "@bayramkotan/qubitz";
 
 const q = Qubit.zero().apply("H");   // superposition
 q.probabilities();                   // [0.5, 0.5]
@@ -22,9 +22,9 @@ Gates: `X Y Z H S T`. Each gate also carries `axis` and `angle` — its rotation
 ### Command line
 
 ```bash
-npx qubitz-js state --gates H S
-npx qubitz-js measure --theta 120 --shots 1000
-npx qubitz-js gates
+npx -p @bayramkotan/qubitz qubitz-js state --gates H S
+npx -p @bayramkotan/qubitz qubitz-js measure --theta 120 --shots 1000
+npx -p @bayramkotan/qubitz qubitz-js gates
 ```
 
 The full desktop app (3D Bloch sphere, guided lessons): `pip install qubitz`.

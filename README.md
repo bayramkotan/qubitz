@@ -22,15 +22,15 @@ and a live 3D picture that reacts to what you do.
 ## Install
 
 ```bash
-pip install qubitz        # desktop app + CLI (Python)
-npm install qubitz        # qubit core for JavaScript, CLI: qubitz-js
-cargo install qubitz      # qubit core for Rust, CLI: qubitz-rs
+pip install qubitz                # desktop app + CLI (Python)
+npm install @bayramkotan/qubitz   # qubit core for JavaScript, CLI: qubitz-js
+cargo install qubitz              # qubit core for Rust, CLI: qubitz-rs
 ```
 
 | Registry | Package | Contents |
 |---|---|---|
 | [PyPI](https://pypi.org/project/qubitz/) | `qubitz` | full app: window + CLI (`qubitz`, `qz`) |
-| [npm](https://www.npmjs.com/package/qubitz) | `qubitz` | single-qubit core (`Qubit`, gates, Bloch vector, measurement) + `qubitz-js` |
+| [npm](https://www.npmjs.com/package/@bayramkotan/qubitz) | `@bayramkotan/qubitz` | single-qubit core (`Qubit`, gates, Bloch vector, measurement) + `qubitz-js` |
 | [crates.io](https://crates.io/crates/qubitz) | `qubitz` | single-qubit core, no dependencies + `qubitz-rs` |
 
 All three give the same numbers for the same gates.
