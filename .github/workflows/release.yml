@@ -1,7 +1,9 @@
 name: Release
 
-# One run per release, titled "vX.Y.Z: publish to PyPI, npm, crates.io".
-run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}: publish to PyPI, npm, crates.io"
+# One run per release. A tag push takes the tagged commit's title as the run name
+# ("v0.0.4: seven themes ..."), like isnady and VenvStudio; an empty run-name
+# falls back to that. A manual run is named after the version it publishes.
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('{0}: manual publish', inputs.version) || '' }}"
 
 on:
   push:
