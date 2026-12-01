@@ -17,6 +17,7 @@ and a live 3D picture that reacts to what you do.
 - **Measurement** — measure once and watch the state collapse, or measure 1000 copies and see the histogram.
 - **Guided lesson** — 8 steps from "what is a bit?" to superposition, measurement and phase, each with a task that ticks itself off when you solve it.
 - **Turkish and English** interface, switchable live.
+- **Seven themes**, switchable live from the header: Classic (the original dark look), Paper, Night, Nord, Amber, Lab and Rose — each new theme with its own bundled font pair (Fraunces, Inter, Sora, Outfit, Plus Jakarta Sans, Space Grotesk, IBM Plex Sans, Manrope, DM Sans, JetBrains Mono; all SIL Open Font License, licences in `src/qubitz/assets/fonts/licenses/`).
 - **Command line** — the same simulator in the terminal.
 
 ## Install
@@ -49,6 +50,7 @@ qubitz state --gates H S             # state, probabilities, Bloch vector
 qubitz state --theta 120 --phi 45    # any point on the sphere (degrees)
 qubitz measure --gates H --shots 1000
 qubitz gates                         # what each gate does
+qubitz theme                         # list themes; qubitz theme gece chooses one
 qubitz --lang tr state -g H          # Turkish output
 qubitz -v                            # version
 ```

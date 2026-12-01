@@ -5,7 +5,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from .. import __version__
+from .. import __version__, settings
 from . import theme
 from .main_window import MainWindow
 
@@ -15,6 +15,8 @@ def run() -> int:
     app.setApplicationName("qubitz")
     app.setApplicationVersion(__version__)
     app.setStyle("Fusion")
+    theme.load_fonts()
+    theme.apply(settings.get("theme", theme.DEFAULT))
     app.setStyleSheet(theme.QSS)
     win = MainWindow()
     win.show()

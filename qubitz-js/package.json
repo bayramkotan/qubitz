@@ -1,6 +1,6 @@
 {
   "name": "qubitz-js",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Learn how quantum computers work — single-qubit state-vector core (gates, Bloch sphere, measurement) from the qubitz project",
   "type": "module",
   "main": "index.js",

@@ -78,10 +78,9 @@ class BlochSphere(QWidget):
 
         grad = QRadialGradient(QPointF(self._cx - self._r * 0.35, self._cy - self._r * 0.4),
                                self._r * 1.4)
-        grad.setColorAt(0.0, QColor(120, 140, 255, 70))
-        grad.setColorAt(0.6, QColor(60, 75, 150, 45))
-        grad.setColorAt(1.0, QColor(20, 25, 60, 70))
-        p.setPen(QPen(QColor(150, 170, 255, 120), 1.6))
+        for pos, rgba in theme.SPHERE_STOPS:
+            grad.setColorAt(pos, QColor(*rgba))
+        p.setPen(QPen(QColor(*theme.SPHERE_EDGE), 1.6))
         p.setBrush(QBrush(grad))
         p.drawEllipse(QPointF(self._cx, self._cy), self._r, self._r)
 
@@ -113,9 +112,9 @@ class BlochSphere(QWidget):
             prev = (sx, sy, d)
 
     def _draw_circles(self, p, front: bool) -> None:
-        col = QColor(170, 185, 255, 150)
+        col = QColor(*theme.MERIDIAN)
         self._draw_polyline(p, self._curve(lambda t: (math.cos(t), math.sin(t), 0)), front,
-                            QColor(170, 185, 255, 200), 1.4)
+                            QColor(*theme.EQUATOR), 1.4)
         self._draw_polyline(p, self._curve(lambda t: (math.cos(t), 0, math.sin(t))), front, col, 1.0)
         self._draw_polyline(p, self._curve(lambda t: (0, math.cos(t), math.sin(t))), front, col, 1.0)
 
@@ -126,7 +125,7 @@ class BlochSphere(QWidget):
                 _, _, d = self._project(end)
                 if (d >= 0) != front:
                     continue
-                pen = QPen(QColor(200, 210, 240, 170 if front else 70), 1.2)
+                pen = QPen(QColor(*theme.AXIS, theme.AXIS_ALPHA[0] if front else theme.AXIS_ALPHA[1]), 1.2)
                 if not front:
                     pen.setStyle(Qt.DashLine)
                 p.setPen(pen)
@@ -153,7 +152,9 @@ class BlochSphere(QWidget):
         n = len(self.trail)
         for i in range(1, n):
             alpha = int(40 + 180 * i / n)
-            p.setPen(QPen(QColor(255, 93, 143, alpha), 2.0))
+            trail = QColor(theme.ARROW)
+            trail.setAlpha(alpha)
+            p.setPen(QPen(trail, 2.0))
             p.drawLine(self._pt(self.trail[i - 1]), self._pt(self.trail[i]))
 
     def _draw_guides(self, p) -> None:
@@ -162,7 +163,7 @@ class BlochSphere(QWidget):
         if abs(z) > 0.995:
             return
         foot = (x, y, 0.0)
-        pen = QPen(QColor(255, 255, 255, 90), 1.0, Qt.DotLine)
+        pen = QPen(QColor(*theme.GUIDE), 1.0, Qt.DotLine)
         p.setPen(pen)
         p.drawLine(self._pt(self.vec), self._pt(foot))
         p.drawLine(self._pt((0, 0, 0)), self._pt(foot))
@@ -170,6 +171,10 @@ class BlochSphere(QWidget):
     def _draw_arrow(self, p) -> None:
         tip = self._pt(self.vec)
         base = self._pt((0, 0, 0))
+        if theme.TIP_GLOW:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(*theme.TIP_GLOW))
+            p.drawEllipse(tip, 11.0, 11.0)
         _, _, d = self._project(self.vec)
         col = QColor(theme.ARROW)
         if d < 0:
@@ -190,17 +195,19 @@ class BlochSphere(QWidget):
             p.setBrush(col)
             p.drawPath(path)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(255, 255, 255, 230))
+        p.setBrush(QColor(*theme.TIP_DOT))
         p.drawEllipse(tip, 4.5, 4.5)
-        p.setBrush(QColor(255, 255, 255, 200))
+        p.setBrush(QColor(*theme.BASE_DOT))
         p.drawEllipse(base, 3.0, 3.0)
 
     def _draw_labels(self, p) -> None:
-        f = QFont(self.font())
+        f = QFont(theme.FONT_HEAD) if theme.FONT_HEAD else QFont(self.font())
+        if theme.FONT_HEAD:
+            f.setFamilies(["JetBrains Mono", theme.FONT_HEAD])
         f.setPointSizeF(12)
         f.setBold(True)
         p.setFont(f)
-        labels = [((0, 0, 1.32), "|0⟩", theme.ZERO), ((0, 0, -1.32), "|1⟩", theme.ONE),
+        labels = [((0, 0, 1.32), "|0⟩", theme.ZERO_TEXT), ((0, 0, -1.32), "|1⟩", theme.ONE_TEXT),
                   ((1.32, 0, 0), "|+⟩", theme.TEXT), ((-1.32, 0, 0), "|−⟩", theme.TEXT),
                   ((0, 1.32, 0), "|+i⟩", theme.TEXT), ((0, -1.32, 0), "|−i⟩", theme.TEXT)]
         for pos, text, color in labels:

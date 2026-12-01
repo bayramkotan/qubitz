@@ -81,7 +81,7 @@ class QubitPage(QWidget):
             gates_row.addWidget(b)
             self.gate_buttons[name] = b
         gates_row.addStretch(1)
-        self.reset_btn = QPushButton(t("ctl.reset"))
+        self.reset_btn = QPushButton(theme.label(t("ctl.reset")))
         self.reset_btn.setCursor(Qt.PointingHandCursor)
         self.reset_btn.clicked.connect(self.reset)
         gates_row.addWidget(self.reset_btn)
@@ -137,7 +137,7 @@ class QubitPage(QWidget):
         les.addWidget(self.body, 1)
         self.task_lbl = _label("", "task")
         les.addWidget(self.task_lbl)
-        self.done_lbl = _label(t("les.done"), "done")
+        self.done_lbl = _label(theme.label(t("les.done")), "done")
         les.addWidget(self.done_lbl)
         nav = QHBoxLayout()
         self.prev_btn = QPushButton(t("les.prev"))
@@ -165,9 +165,9 @@ class QubitPage(QWidget):
         self.hist = Histogram()
         self.hist.empty_text = t("st.sample.empty")
         btns = QHBoxLayout()
-        self.measure_btn = QPushButton(t("st.measure"))
+        self.measure_btn = QPushButton(theme.label(t("st.measure")))
         self.measure_btn.setObjectName("primary")
-        self.sample_btn = QPushButton(t("st.sample"))
+        self.sample_btn = QPushButton(theme.label(t("st.sample")))
         for b in (self.measure_btn, self.sample_btn):
             b.setCursor(Qt.PointingHandCursor)
         self.measure_btn.clicked.connect(self.measure)
@@ -194,7 +194,7 @@ class QubitPage(QWidget):
         self.step_title.setText(t(s.key + ".title"))
         self.body.setHtml(t(s.key + ".body"))
         task = t(s.key + ".task") if s.check else ""
-        self.task_lbl.setText(f"<b>{t('les.task')}:</b> {task}" if task else "")
+        self.task_lbl.setText(f"<b>{theme.label(t('les.task'))}:</b> {task}" if task else "")
         self.task_lbl.setVisible(bool(task))
         self.prev_btn.setEnabled(i > 0)
         self.next_btn.setEnabled(i < len(MODULE1) - 1)
@@ -239,7 +239,7 @@ class QubitPage(QWidget):
         r = q.measure(self.rng)
         end = (0.0, 0.0, 1.0) if r == 0 else (0.0, 0.0, -1.0)
         self.sphere.clear_trail()
-        color = theme.ZERO if r == 0 else theme.ONE
+        color = theme.ZERO_TEXT if r == 0 else theme.ONE_TEXT
         self.result_lbl.setText(f"<span style='color:{color}'>{t('st.result', r=r)}</span>")
         self.history.append(f"M→{r}")
         self._refresh_history()
@@ -310,8 +310,8 @@ class QubitPage(QWidget):
         self.sphere.set_vector(q.bloch())
         a, b = q.canonical()
         self.ket_lbl.setText(
-            f"|ψ⟩ = <span style='color:{theme.ZERO}'>{_c(a)}</span>|0⟩ + "
-            f"<span style='color:{theme.ONE}'>{_c(b)}</span>|1⟩")
+            f"|ψ⟩ = <span style='color:{theme.ZERO_TEXT}'>{_c(a)}</span>|0⟩ + "
+            f"<span style='color:{theme.ONE_TEXT}'>{_c(b)}</span>|1⟩")
         th, ph = q.angles()
         x, y, z = q.bloch()
         self.angles_lbl.setText(

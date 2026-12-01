@@ -29,3 +29,17 @@ def test_bad_gate(capsys):
 def test_gates_list(capsys):
     assert main(["--lang", "tr", "gates"]) == 0
     assert "Hadamard" in capsys.readouterr().out
+
+
+def test_theme_cli(tmp_path, monkeypatch, capsys):
+    from qubitz import settings
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(settings, "_cache", None)
+    assert main(["--lang", "en", "theme"]) == 0
+    assert "* klasik" in capsys.readouterr().out
+    assert main(["--lang", "en", "theme", "gece"]) == 0
+    assert "Night" in capsys.readouterr().out
+    monkeypatch.setattr(settings, "_cache", None)
+    assert settings.get("theme") == "gece"
+    assert main(["theme", "nope"]) == 2

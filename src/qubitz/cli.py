@@ -58,6 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--shots", "-n", type=int, default=1000)
     m.add_argument("--seed", type=int, default=None)
     sub.add_parser("gates", help="list the gates and what they do")
+    th = sub.add_parser("theme", help="show the window themes, or choose one")
+    th.add_argument("name", nargs="?", help="theme to use from the next start")
     return p
 
 
@@ -73,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         i18n._lang = args.lang  # this run only; the saved setting is untouched
     if args.cmd in (None, "gui"):
         return _gui()
+    if args.cmd == "theme":
+        return _theme(args.name)
     if args.cmd == "gates":
         for name in GATES:
             print(f"  {i18n.t('gate.' + name)}")
@@ -91,6 +95,24 @@ def main(argv: list[str] | None = None) -> int:
         print(i18n.t("cli.measure", n=shots) + ":")
         print(f"  0 │{_bar(z, shots)}│ {z}")
         print(f"  1 │{_bar(o, shots)}│ {o}")
+    return 0
+
+
+def _theme(name: str | None) -> int:
+    from . import settings
+    from .gui import theme  # Qt-free module
+    current = settings.get("theme", theme.DEFAULT)
+    if name is None:
+        for key in theme.THEMES:
+            mark = "*" if key == current else " "
+            print(f" {mark} {key:<10} {i18n.t('theme.' + key)}")
+        return 0
+    key = name.strip().lower()
+    if key not in theme.THEMES:
+        print(f"error: unknown theme: {name} (one of: {', '.join(theme.THEMES)})", file=sys.stderr)
+        return 2
+    settings.set("theme", key)
+    print(f"{i18n.t('theme.label')}: {i18n.t('theme.' + key)}")
     return 0
 
 

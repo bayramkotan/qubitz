@@ -29,10 +29,10 @@ class ProbBars(QWidget):
         f = QFont(self.font())
         f.setBold(True)
         p.setFont(f)
-        for i, (val, color, name) in enumerate(
-                ((self.p[0], theme.ZERO, "0"), (self.p[1], theme.ONE, "1"))):
+        for i, (val, color, name, tcolor) in enumerate(
+                ((self.p[0], theme.ZERO, "0", theme.ZERO_TEXT), (self.p[1], theme.ONE, "1", theme.ONE_TEXT))):
             y = i * (row_h + gap) + 4
-            p.setPen(QColor(color))
+            p.setPen(QColor(tcolor))
             p.drawText(QRectF(0, y, label_w, row_h), Qt.AlignVCenter | Qt.AlignLeft, name)
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(theme.CARD2))
@@ -72,8 +72,8 @@ class Histogram(QWidget):
         top, bottom = 22, 24
         avail = h - top - bottom
         bw = min(90.0, w * 0.22)
-        for i, (n, color, name) in enumerate(
-                ((self.counts[0], theme.ZERO, "0"), (self.counts[1], theme.ONE, "1"))):
+        for i, (n, color, name, tcolor) in enumerate(
+                ((self.counts[0], theme.ZERO, "0", theme.ZERO_TEXT), (self.counts[1], theme.ONE, "1", theme.ONE_TEXT))):
             cx = w * (0.3 + 0.4 * i)
             bh = avail * n / total
             rect = QRectF(cx - bw / 2, top + avail - bh, bw, bh)
@@ -85,7 +85,7 @@ class Histogram(QWidget):
             f = QFont(self.font())
             f.setBold(True)
             p.setFont(f)
-            p.setPen(QColor(color))
+            p.setPen(QColor(tcolor))
             p.drawText(QRectF(cx - 30, h - bottom + 4, 60, 18), Qt.AlignCenter, name)
             p.setFont(self.font())
         p.setPen(QColor(theme.BORDER))
