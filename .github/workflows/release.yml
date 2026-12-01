@@ -1,0 +1,123 @@
+name: Release
+
+# One run per release, titled "vX.Y.Z: publish to PyPI, npm, crates.io".
+run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}: publish to PyPI, npm, crates.io"
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to publish (e.g. v0.0.2)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Python, JS, Rust) + version check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref }}
+
+      - name: Version in every package matches the tag
+        run: |
+          TAG="${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}"
+          V="${TAG#v}"
+          PY=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          INIT=$(grep -m1 '__version__' src/qubitz/__init__.py | cut -d'"' -f2)
+          JS=$(node -p "require('./qubitz-js/package.json').version")
+          RS=$(grep -m1 '^version' qubitz-rs/Cargo.toml | cut -d'"' -f2)
+          echo "tag=$V pyproject=$PY __init__=$INIT npm=$JS crate=$RS"
+          for x in "$PY" "$INIT" "$JS" "$RS"; do
+            if [ "$x" != "$V" ]; then echo "::error::version mismatch ($x != $V)"; exit 1; fi
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python tests
+        run: |
+          pip install numpy pytest
+          pytest -q
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: JS tests
+        working-directory: qubitz-js
+        run: npm test
+
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust tests
+        working-directory: qubitz-rs
+        run: cargo test --locked
+
+  pypi:
+    name: Publish to PyPI
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          pip install build
+          python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
+          skip-existing: true
+
+  npm:
+    name: Publish to npm
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Publish
+        working-directory: qubitz-js
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if npm view "qubitz@$V" version >/dev/null 2>&1; then
+            echo "qubitz@$V is already on npm — skipping"
+          else
+            npm publish --access public
+          fi
+
+  crates:
+    name: Publish to crates.io
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish
+        working-directory: qubitz-rs
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if curl -sf -A "qubitz-release" "https://crates.io/api/v1/crates/qubitz/$V" >/dev/null; then
+            echo "qubitz $V is already on crates.io — skipping"
+          else
+            cargo publish --locked
+          fi

@@ -8,7 +8,7 @@ and a live 3D picture that reacts to what you do.
 
 ![qubitz — the qubit and the Bloch sphere](https://raw.githubusercontent.com/bayramkotan/qubitz/main/docs/screenshot.png)
 
-## Features (v0.0.1)
+## Features
 
 - **Interactive 3D Bloch sphere** — drag to rotate, double-click to reset the view; the arrow leaves a trail so you can see the path a gate takes.
 - **Animated gates** — X, Y, Z, H, S, T. Each gate shows the axis it turns the sphere around while the arrow moves.
@@ -22,8 +22,18 @@ and a live 3D picture that reacts to what you do.
 ## Install
 
 ```bash
-pip install qubitz
+pip install qubitz        # desktop app + CLI (Python)
+npm install qubitz        # qubit core for JavaScript, CLI: qubitz-js
+cargo install qubitz      # qubit core for Rust, CLI: qubitz-rs
 ```
+
+| Registry | Package | Contents |
+|---|---|---|
+| [PyPI](https://pypi.org/project/qubitz/) | `qubitz` | full app: window + CLI (`qubitz`, `qz`) |
+| [npm](https://www.npmjs.com/package/qubitz) | `qubitz` | single-qubit core (`Qubit`, gates, Bloch vector, measurement) + `qubitz-js` |
+| [crates.io](https://crates.io/crates/qubitz) | `qubitz` | single-qubit core, no dependencies + `qubitz-rs` |
+
+All three give the same numbers for the same gates.
 
 ## Run
 

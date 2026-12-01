@@ -13,3 +13,7 @@ qubitz_Handoff.md
 QUBITZ_TODO.md
 *_Handoff*.md
 *_TODO*.md
+target/
+node_modules/
+*.tgz
+*.crate

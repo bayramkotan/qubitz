@@ -1,0 +1,23 @@
+[package]
+name = "qubitz"
+version = "0.0.2"
+edition = "2021"
+rust-version = "1.70"
+description = "Learn how quantum computers work — single-qubit state-vector core (gates, Bloch sphere, measurement) from the qubitz project"
+license = "MIT"
+authors = ["Bayram Kotan"]
+repository = "https://github.com/bayramkotan/qubitz"
+homepage = "https://github.com/bayramkotan/qubitz"
+readme = "README.md"
+keywords = ["quantum", "qubit", "bloch-sphere", "education", "simulator"]
+categories = ["science", "simulation"]
+
+[lib]
+name = "qubitz"
+path = "src/lib.rs"
+
+[[bin]]
+name = "qubitz-rs"
+path = "src/main.rs"
+
+[dependencies]

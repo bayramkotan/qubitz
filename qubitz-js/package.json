@@ -1,0 +1,42 @@
+{
+  "name": "qubitz",
+  "version": "0.0.2",
+  "description": "Learn how quantum computers work — single-qubit state-vector core (gates, Bloch sphere, measurement) from the qubitz project",
+  "type": "module",
+  "main": "index.js",
+  "exports": "./index.js",
+  "bin": {
+    "qubitz-js": "bin/qubitz-js.js"
+  },
+  "files": [
+    "index.js",
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "quantum",
+    "quantum computing",
+    "qubit",
+    "bloch sphere",
+    "education",
+    "simulator"
+  ],
+  "author": "Bayram Kotan",
+  "license": "MIT",
+  "homepage": "https://github.com/bayramkotan/qubitz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bayramkotan/qubitz.git",
+    "directory": "qubitz-js"
+  },
+  "bugs": {
+    "url": "https://github.com/bayramkotan/qubitz/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
