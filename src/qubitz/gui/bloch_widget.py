@@ -1,0 +1,241 @@
+"""Interactive 3D Bloch sphere drawn with QPainter (no OpenGL needed).
+
+Drag to rotate the view, double-click to restore it. The widget only draws;
+the page tells it which vector to show, which axis a gate turns around, and
+the trail the arrow has left.
+"""
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPainterPath, QPen,
+                           QRadialGradient)
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from . import theme
+
+DEFAULT_YAW = -120.0
+DEFAULT_PITCH = 18.0
+
+
+class BlochSphere(QWidget):
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setMinimumSize(380, 380)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setCursor(Qt.OpenHandCursor)
+        self.vec = (0.0, 0.0, 1.0)
+        self.trail: list[tuple[float, float, float]] = []
+        self.axis: tuple[float, float, float] | None = None
+        self.axis_label = ""
+        self.yaw = DEFAULT_YAW
+        self.pitch = DEFAULT_PITCH
+        self._drag = None
+
+    # ---- API ----------------------------------------------------------
+    def set_vector(self, v, keep_trail: bool = False) -> None:
+        self.vec = v
+        if keep_trail:
+            self.trail.append(v)
+            self.trail = self.trail[-240:]
+        self.update()
+
+    def clear_trail(self) -> None:
+        self.trail = []
+        self.update()
+
+    def set_axis(self, axis, label: str = "") -> None:
+        self.axis = axis
+        self.axis_label = label
+        self.update()
+
+    # ---- projection ---------------------------------------------------
+    def _project(self, p):
+        """Bloch coordinates -> (screen x, screen y, depth). depth > 0 = front."""
+        x, y, z = p
+        a, e = math.radians(self.yaw), math.radians(self.pitch)
+        x1 = x * math.cos(a) - y * math.sin(a)
+        y1 = x * math.sin(a) + y * math.cos(a)
+        up = y1 * math.sin(e) + z * math.cos(e)
+        depth = -y1 * math.cos(e) + z * math.sin(e)
+        return self._cx + x1 * self._r, self._cy - up * self._r, depth
+
+    def _pt(self, p) -> QPointF:
+        sx, sy, _ = self._project(p)
+        return QPointF(sx, sy)
+
+    # ---- painting -----------------------------------------------------
+    def paintEvent(self, _event) -> None:
+        w, h = self.width(), self.height()
+        self._cx, self._cy = w / 2, h / 2
+        self._r = min(w, h) * 0.36
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+
+        self._draw_circles(p, front=False)
+        self._draw_axes(p, front=False)
+
+        grad = QRadialGradient(QPointF(self._cx - self._r * 0.35, self._cy - self._r * 0.4),
+                               self._r * 1.4)
+        grad.setColorAt(0.0, QColor(120, 140, 255, 70))
+        grad.setColorAt(0.6, QColor(60, 75, 150, 45))
+        grad.setColorAt(1.0, QColor(20, 25, 60, 70))
+        p.setPen(QPen(QColor(150, 170, 255, 120), 1.6))
+        p.setBrush(QBrush(grad))
+        p.drawEllipse(QPointF(self._cx, self._cy), self._r, self._r)
+
+        self._draw_circles(p, front=True)
+        self._draw_axes(p, front=True)
+        self._draw_rotation_axis(p)
+        self._draw_trail(p)
+        self._draw_guides(p)
+        self._draw_arrow(p)
+        self._draw_labels(p)
+        p.end()
+
+    def _curve(self, fn, n=144):
+        return [fn(2 * math.pi * i / n) for i in range(n + 1)]
+
+    def _draw_polyline(self, p, pts, front: bool, color: QColor, width: float) -> None:
+        pen = QPen(color, width)
+        if not front:
+            pen.setStyle(Qt.DashLine)
+            c = QColor(color)
+            c.setAlpha(int(color.alpha() * 0.45))
+            pen.setColor(c)
+        p.setPen(pen)
+        prev = None
+        for q in pts:
+            sx, sy, d = self._project(q)
+            if prev is not None and (d >= 0) == front and (prev[2] >= 0) == front:
+                p.drawLine(QPointF(prev[0], prev[1]), QPointF(sx, sy))
+            prev = (sx, sy, d)
+
+    def _draw_circles(self, p, front: bool) -> None:
+        col = QColor(170, 185, 255, 150)
+        self._draw_polyline(p, self._curve(lambda t: (math.cos(t), math.sin(t), 0)), front,
+                            QColor(170, 185, 255, 200), 1.4)
+        self._draw_polyline(p, self._curve(lambda t: (math.cos(t), 0, math.sin(t))), front, col, 1.0)
+        self._draw_polyline(p, self._curve(lambda t: (0, math.cos(t), math.sin(t))), front, col, 1.0)
+
+    def _draw_axes(self, p, front: bool) -> None:
+        for axis in ((1, 0, 0), (0, 1, 0), (0, 0, 1)):
+            for sgn in (1, -1):
+                end = tuple(sgn * 1.18 * c for c in axis)
+                _, _, d = self._project(end)
+                if (d >= 0) != front:
+                    continue
+                pen = QPen(QColor(200, 210, 240, 170 if front else 70), 1.2)
+                if not front:
+                    pen.setStyle(Qt.DashLine)
+                p.setPen(pen)
+                p.drawLine(self._pt((0, 0, 0)), self._pt(end))
+
+    def _draw_rotation_axis(self, p) -> None:
+        if not self.axis:
+            return
+        a = self.axis
+        n = math.sqrt(sum(c * c for c in a)) or 1
+        a = tuple(c / n for c in a)
+        pen = QPen(QColor(theme.ACCENT), 2.4, Qt.DashDotLine)
+        p.setPen(pen)
+        p.drawLine(self._pt(tuple(-1.3 * c for c in a)), self._pt(tuple(1.3 * c for c in a)))
+        tip = self._pt(tuple(1.22 * c for c in a))
+        f = QFont(self.font())
+        f.setBold(True)
+        f.setPointSizeF(11)
+        p.setFont(f)
+        p.setPen(QColor(theme.ACCENT))
+        p.drawText(tip + QPointF(10, 4), self.axis_label)
+
+    def _draw_trail(self, p) -> None:
+        n = len(self.trail)
+        for i in range(1, n):
+            alpha = int(40 + 180 * i / n)
+            p.setPen(QPen(QColor(255, 93, 143, alpha), 2.0))
+            p.drawLine(self._pt(self.trail[i - 1]), self._pt(self.trail[i]))
+
+    def _draw_guides(self, p) -> None:
+        """Dashed helpers: tip -> equator plane, origin -> that foot (shows θ and φ)."""
+        x, y, z = self.vec
+        if abs(z) > 0.995:
+            return
+        foot = (x, y, 0.0)
+        pen = QPen(QColor(255, 255, 255, 90), 1.0, Qt.DotLine)
+        p.setPen(pen)
+        p.drawLine(self._pt(self.vec), self._pt(foot))
+        p.drawLine(self._pt((0, 0, 0)), self._pt(foot))
+
+    def _draw_arrow(self, p) -> None:
+        tip = self._pt(self.vec)
+        base = self._pt((0, 0, 0))
+        _, _, d = self._project(self.vec)
+        col = QColor(theme.ARROW)
+        if d < 0:
+            col.setAlpha(170)
+        p.setPen(QPen(col, 4.0, Qt.SolidLine, Qt.RoundCap))
+        dx, dy = tip.x() - base.x(), tip.y() - base.y()
+        length = math.hypot(dx, dy)
+        if length > 18:
+            ux, uy = dx / length, dy / length
+            head = 16.0
+            neck = QPointF(tip.x() - ux * head, tip.y() - uy * head)
+            p.drawLine(base, neck)
+            path = QPainterPath(tip)
+            path.lineTo(neck.x() - uy * 8, neck.y() + ux * 8)
+            path.lineTo(neck.x() + uy * 8, neck.y() - ux * 8)
+            path.closeSubpath()
+            p.setPen(Qt.NoPen)
+            p.setBrush(col)
+            p.drawPath(path)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 255, 255, 230))
+        p.drawEllipse(tip, 4.5, 4.5)
+        p.setBrush(QColor(255, 255, 255, 200))
+        p.drawEllipse(base, 3.0, 3.0)
+
+    def _draw_labels(self, p) -> None:
+        f = QFont(self.font())
+        f.setPointSizeF(12)
+        f.setBold(True)
+        p.setFont(f)
+        labels = [((0, 0, 1.32), "|0⟩", theme.ZERO), ((0, 0, -1.32), "|1⟩", theme.ONE),
+                  ((1.32, 0, 0), "|+⟩", theme.TEXT), ((-1.32, 0, 0), "|−⟩", theme.TEXT),
+                  ((0, 1.32, 0), "|+i⟩", theme.TEXT), ((0, -1.32, 0), "|−i⟩", theme.TEXT)]
+        for pos, text, color in labels:
+            sx, sy, d = self._project(pos)
+            c = QColor(color)
+            c.setAlpha(255 if d >= -0.2 else 120)
+            p.setPen(c)
+            p.drawText(QPointF(sx - 14, sy + 6), text)
+        f.setPointSizeF(9)
+        f.setBold(False)
+        p.setFont(f)
+        p.setPen(QColor(theme.MUTED))
+        for pos, text in (((1.12, 0, 0), "x"), ((0, 1.12, 0), "y"), ((0, 0, 1.12), "z")):
+            sx, sy, _ = self._project(pos)
+            p.drawText(QPointF(sx + 6, sy - 4), text)
+
+    # ---- interaction --------------------------------------------------
+    def mousePressEvent(self, e) -> None:
+        if e.button() == Qt.LeftButton:
+            self._drag = e.position()
+            self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, e) -> None:
+        if self._drag is None:
+            return
+        d = e.position() - self._drag
+        self._drag = e.position()
+        self.yaw -= d.x() * 0.5
+        self.pitch = max(-85.0, min(85.0, self.pitch + d.y() * 0.5))
+        self.update()
+
+    def mouseReleaseEvent(self, _e) -> None:
+        self._drag = None
+        self.setCursor(Qt.OpenHandCursor)
+
+    def mouseDoubleClickEvent(self, _e) -> None:
+        self.yaw, self.pitch = DEFAULT_YAW, DEFAULT_PITCH
+        self.update()

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qubitz"
+version = "0.0.1"
+description = "Learn how quantum computers work — an interactive, beginner-friendly quantum simulator (GUI + CLI)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Bayram Kotan" }]
+keywords = ["quantum", "quantum computing", "qubit", "bloch sphere", "education", "simulator", "pyside6"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Education",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Education",
+    "Environment :: X11 Applications :: Qt",
+]
+dependencies = ["PySide6>=6.5", "numpy>=1.24"]
+
+[project.urls]
+Homepage = "https://github.com/bayramkotan/qubitz"
+Issues = "https://github.com/bayramkotan/qubitz/issues"
+
+[project.scripts]
+qubitz = "qubitz.cli:main"
+qz = "qubitz.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
