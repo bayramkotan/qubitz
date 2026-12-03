@@ -16,7 +16,7 @@ def run() -> int:
     app.setApplicationVersion(__version__)
     app.setStyle("Fusion")
     theme.load_fonts()
-    theme.apply(settings.get("theme", theme.DEFAULT))
+    theme.apply(settings.get("theme", theme.DEFAULT), settings.get("font_scale", 1.0))
     app.setStyleSheet(theme.QSS)
     win = MainWindow()
     win.show()

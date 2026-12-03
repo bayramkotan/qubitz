@@ -16,6 +16,12 @@ and a live 3D picture that reacts to what you do.
 - **Live state readout** — amplitudes `α|0⟩ + β|1⟩`, angles, Bloch coordinates and probability bars.
 - **Measurement** — measure once and watch the state collapse, or measure 1000 copies and see the histogram.
 - **Guided lesson** — 8 steps from "what is a bit?" to superposition, measurement and phase, each with a task that ticks itself off when you solve it.
+- **Click to learn** — click (or right-click) anything on the screen — a gate, a point of the sphere, the arrow, θ and φ, the amplitudes, the probability bars, the histogram — and a card explains it, with a demo button that shows it on the sphere and links to related ideas. **Explain mode** (F1) turns every click into an explanation. Words in the lessons open their cards too.
+- **Three explanation levels** — Basic (everyday comparisons, no maths), Standard and Expert (matrices, Dirac notation, formulas); the lesson, the cards and the state panel all follow the level.
+- **Glossary** — 32 concepts in one searchable window (Ctrl+G).
+- **Menus and shortcuts** — File, View, Learn, Settings, Help; X/Y/Z/H/S/T apply gates, M measures, F1 explain mode, F11 full screen (Help → Keyboard shortcuts lists them all).
+- **Settings and About** — language, theme, text size, explanation level, animation speed, update check at start.
+- **Update check** — qubitz tells you when PyPI has a newer version and can update the copy you are running, where it is installed.
 - **Turkish and English** interface, switchable live.
 - **Seven themes**, switchable live from the header: Classic (the original dark look), Paper, Night, Nord, Amber, Lab and Rose — each new theme with its own bundled font pair (Fraunces, Inter, Sora, Outfit, Plus Jakarta Sans, Space Grotesk, IBM Plex Sans, Manrope, DM Sans, JetBrains Mono; all SIL Open Font License, licences in `src/qubitz/assets/fonts/licenses/`).
 - **Command line** — the same simulator in the terminal.
@@ -51,6 +57,8 @@ qubitz state --theta 120 --phi 45    # any point on the sphere (degrees)
 qubitz measure --gates H --shots 1000
 qubitz gates                         # what each gate does
 qubitz theme                         # list themes; qubitz theme gece chooses one
+qubitz update --check                # is there a newer version?
+qubitz update                        # update this installation in place
 qubitz --lang tr state -g H          # Turkish output
 qubitz -v                            # version
 ```

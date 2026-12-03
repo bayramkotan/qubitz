@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt, Signal
 from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPainterPath, QPen,
                            QRadialGradient)
 from PySide6.QtWidgets import QSizePolicy, QWidget
@@ -20,6 +20,8 @@ DEFAULT_PITCH = 18.0
 
 
 class BlochSphere(QWidget):
+    conceptClicked = Signal(str, QPoint)
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setMinimumSize(380, 380)
@@ -32,6 +34,9 @@ class BlochSphere(QWidget):
         self.yaw = DEFAULT_YAW
         self.pitch = DEFAULT_PITCH
         self._drag = None
+        self._press = None
+        self._cx = self._cy = 0.0
+        self._r = 1.0
 
     # ---- API ----------------------------------------------------------
     def set_vector(self, v, keep_trail: bool = False) -> None:
@@ -143,7 +148,7 @@ class BlochSphere(QWidget):
         tip = self._pt(tuple(1.22 * c for c in a))
         f = QFont(self.font())
         f.setBold(True)
-        f.setPointSizeF(11)
+        f.setPointSizeF(11 * theme.SCALE)
         p.setFont(f)
         p.setPen(QColor(theme.ACCENT))
         p.drawText(tip + QPointF(10, 4), self.axis_label)
@@ -204,7 +209,7 @@ class BlochSphere(QWidget):
         f = QFont(theme.FONT_HEAD) if theme.FONT_HEAD else QFont(self.font())
         if theme.FONT_HEAD:
             f.setFamilies(["JetBrains Mono", theme.FONT_HEAD])
-        f.setPointSizeF(12)
+        f.setPointSizeF(12 * theme.SCALE)
         f.setBold(True)
         p.setFont(f)
         labels = [((0, 0, 1.32), "|0⟩", theme.ZERO_TEXT), ((0, 0, -1.32), "|1⟩", theme.ONE_TEXT),
@@ -216,7 +221,7 @@ class BlochSphere(QWidget):
             c.setAlpha(255 if d >= -0.2 else 120)
             p.setPen(c)
             p.drawText(QPointF(sx - 14, sy + 6), text)
-        f.setPointSizeF(9)
+        f.setPointSizeF(9 * theme.SCALE)
         f.setBold(False)
         p.setFont(f)
         p.setPen(QColor(theme.MUTED))
@@ -228,6 +233,7 @@ class BlochSphere(QWidget):
     def mousePressEvent(self, e) -> None:
         if e.button() == Qt.LeftButton:
             self._drag = e.position()
+            self._press = e.position()
             self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, e) -> None:
@@ -239,9 +245,34 @@ class BlochSphere(QWidget):
         self.pitch = max(-85.0, min(85.0, self.pitch + d.y() * 0.5))
         self.update()
 
-    def mouseReleaseEvent(self, _e) -> None:
+    def mouseReleaseEvent(self, e) -> None:
         self._drag = None
         self.setCursor(Qt.OpenHandCursor)
+        start, self._press = self._press, None
+        if e.button() == Qt.RightButton or (
+                start is not None and (e.position() - start).manhattanLength() < 5):
+            cid = self.hit_test(e.position())
+            if cid:
+                self.conceptClicked.emit(cid, e.globalPosition().toPoint())
+
+    def hit_test(self, pos) -> str | None:
+        """Which concept is under ``pos``: a labelled state, the arrow, an axis, the sphere."""
+        def near(p3, r):
+            sx, sy, _ = self._project(p3)
+            return (sx - pos.x()) ** 2 + (sy - pos.y()) ** 2 <= r * r
+        for p3, cid in (((0, 0, 1.32), "ket0"), ((0, 0, -1.32), "ket1"), ((1.32, 0, 0), "ketplus"),
+                        ((-1.32, 0, 0), "ketminus"), ((0, 1.32, 0), "ketplusi"), ((0, -1.32, 0), "ketminusi")):
+            if near(p3, 26):
+                return cid
+        if near(self.vec, 22):
+            return "arrow"
+        for p3 in ((1.12, 0, 0), (0, 1.12, 0), (0, 0, 1.12)):
+            if near(p3, 14):
+                return "axes"
+        dx, dy = pos.x() - self._cx, pos.y() - self._cy
+        if dx * dx + dy * dy <= self._r * self._r:
+            return "bloch"
+        return None
 
     def mouseDoubleClickEvent(self, _e) -> None:
         self.yaw, self.pitch = DEFAULT_YAW, DEFAULT_PITCH

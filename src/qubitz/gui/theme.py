@@ -28,6 +28,7 @@ _CLASSIC = dict(
     AXIS=(200, 210, 240), AXIS_ALPHA=(170, 70), GUIDE=(255, 255, 255, 90),
     TIP_DOT=(255, 255, 255, 230), BASE_DOT=(255, 255, 255, 200), TIP_GLOW=None,
     SWATCH=("#0f1420", "#8b6cff"),
+    LINK="#a48cff",
 )
 
 
@@ -60,6 +61,7 @@ def _modern(*, dark: bool, head: str, body: str, bg: str, surface: str, ink: str
         AXIS=_rgb(muted)[:3], AXIS_ALPHA=(200, 90), GUIDE=_rgb(muted, 150),
         TIP_DOT=_rgb(ink), BASE_DOT=_rgb(ink), TIP_GLOW=_rgb(one, 60),
         SWATCH=(bg, one),
+        LINK=zero_text,
     )
 
 
@@ -155,21 +157,61 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: tran
         qss += """QPushButton#swatch { padding: 0; border-radius: 13px; min-width: 22px; min-height: 22px;
                      max-width: 22px; max-height: 22px; }
 """
+    qss += f"""QMenuBar {{ background: {p['BG']}; color: {p['TEXT']}; padding: 2px 6px; }}
+QMenuBar::item {{ background: transparent; padding: 6px 10px; border-radius: 6px; }}
+QMenuBar::item:selected {{ background: {p['CARD2']}; }}
+QMenu {{ background: {p['CARD']}; color: {p['TEXT']}; border: 1px solid {p['BORDER']}; padding: 6px; }}
+QMenu::item {{ padding: 6px 28px 6px 22px; border-radius: 6px; }}
+QMenu::item:selected {{ background: {p['CARD2']}; }}
+QMenu::item:disabled {{ color: {p['DISABLED']}; }}
+QMenu::separator {{ height: 1px; background: {p['BORDER']}; margin: 6px 8px; }}
+QStatusBar {{ background: {p['BG']}; color: {p['MUTED']}; }}
+QStatusBar QLabel {{ color: {p['MUTED']}; }}
+QFrame#popup {{ background: {p['CARD']}; border: 1px solid {p['BORDER']}; border-radius: 14px; }}
+QLabel#short {{ color: {p['MUTED']}; }}
+QLabel#body {{ color: {p['TEXT']}; }}
+QLabel#expert {{ background: {p['CARD2']}; border: 1px solid {p['BORDER']}; border-radius: 8px; padding: 10px; }}
+QLabel#clickable:hover {{ color: {p['LINK']}; }}
+QPushButton#seg {{ padding: 5px 12px; border-radius: 7px; }}
+QPushButton#seg:checked {{ background: {p['ACCENT']}; color: {p['ON_ACCENT']}; border-color: {p['ACCENT']}; }}
+QPushButton#chip {{ padding: 4px 10px; border-radius: 12px; }}
+QPushButton#explain:checked {{ background: {p['ACCENT']}; color: {p['ON_ACCENT']}; border-color: {p['ACCENT']}; }}
+QPushButton#update {{ background: {p['OK']}; color: {p['ON_OK']}; border: none; padding: 3px 10px; }}
+QLineEdit {{ background: {p['CARD2']}; border: 1px solid {p['BORDER']}; border-radius: 8px; padding: 6px 10px; }}
+QCheckBox {{ spacing: 8px; }}
+QDialog {{ background: {p['BG']}; }}
+QTabWidget::pane {{ border: 1px solid {p['BORDER']}; border-radius: 10px; }}
+QTableWidget {{ background: {p['CARD']}; border: 1px solid {p['BORDER']}; gridline-color: {p['BORDER']}; }}
+QHeaderView::section {{ background: {p['CARD2']}; color: {p['TEXT']}; border: none; padding: 6px; }}
+"""
     return qss
 
 
+def scale_qss(qss: str, factor: float) -> str:
+    """Multiply every point size in a style sheet (the text-size setting)."""
+    if abs(factor - 1.0) < 1e-6:
+        return qss
+    return re.sub(r"(\d+(?:\.\d+)?)pt", lambda m: f"{float(m.group(1)) * factor:.1f}pt", qss)
+
+
+SCALE = 1.0
 KEY = DEFAULT
 QSS = ""
 
 
-def apply(key: str) -> str:
-    """Make ``key`` the active theme; returns the key actually used."""
-    global KEY, QSS
+def apply(key: str, scale: float | None = None) -> str:
+    """Make ``key`` the active theme; returns the key actually used.
+
+    ``scale`` multiplies the text sizes (1.0 = as designed); None keeps the current one.
+    """
+    global KEY, QSS, SCALE
     if key not in THEMES:
         key = DEFAULT
+    if scale is not None:
+        SCALE = max(0.8, min(1.6, float(scale)))
     KEY = key
     globals().update(THEMES[key])
-    QSS = build_qss(THEMES[key])
+    QSS = scale_qss(build_qss(THEMES[key]), SCALE)
     return key
 
 

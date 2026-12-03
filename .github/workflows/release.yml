@@ -83,6 +83,9 @@ jobs:
     name: Publish to npm
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm Trusted Publishing (OIDC): no token, no one-time password
     steps:
       - uses: actions/checkout@v4
         with:
@@ -90,19 +93,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          registry-url: "https://registry.npmjs.org"
-      - name: Publish
+      - name: Publish (or wait for a publish made from a computer)
         working-directory: qubitz-js
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           N=$(node -p "require('./package.json').name")
           V=$(node -p "require('./package.json').version")
-          if npm view "$N@$V" version >/dev/null 2>&1; then
-            echo "$N@$V is already on npm — skipping"
-          else
-            npm publish --access public
-          fi
+          exists() { npm view "$N@$V" version >/dev/null 2>&1; }
+          if exists; then echo "$N@$V is already on npm — skipping"; exit 0; fi
+          npm install -g npm@latest >/dev/null 2>&1 || true
+          if npm publish --access public --provenance; then exit 0; fi
+          echo "::warning::Trusted Publishing did not accept this run; waiting up to 15 min for $N@$V published from a computer."
+          for i in $(seq 1 30); do
+            sleep 30
+            if exists; then echo "$N@$V appeared on npm"; exit 0; fi
+          done
+          echo "::error::$N@$V is not on npm. Set up Trusted Publishing on npmjs.com or publish it from a computer, then re-run this job."
+          exit 1
 
   crates:
     name: Publish to crates.io

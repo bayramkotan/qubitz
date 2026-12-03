@@ -2,17 +2,23 @@
 from __future__ import annotations
 
 import math
+import re
 import time
 
 import numpy as np
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
-                               QSizePolicy, QSlider, QTextBrowser, QVBoxLayout, QWidget)
+                               QScrollArea, QSizePolicy, QSlider, QTextBrowser, QVBoxLayout,
+                               QWidget)
 
+from .. import settings
+from ..content import concepts
 from ..core import GATES, Qubit, rotate_vector, slerp
 from ..core.lessons import MODULE1, setup_state
-from ..i18n import t
+from ..i18n import language, t
 from . import theme
+from .explain import ConceptPopup, level
 from .bloch_widget import BlochSphere
 from .charts import Histogram, ProbBars
 
@@ -38,7 +44,31 @@ def _label(text: str = "", name: str | None = None, wrap: bool = True) -> QLabel
     return lb
 
 
+def _speed() -> float:
+    try:
+        return max(0.25, min(4.0, float(settings.get("anim_speed", 1.0))))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+GATE_MATRIX = {
+    "X": "[[0, 1], [1, 0]]", "Y": "[[0, −i], [i, 0]]", "Z": "[[1, 0], [0, −1]]",
+    "H": "1/√2 · [[1, 1], [1, −1]]", "S": "[[1, 0], [0, i]]", "T": "[[1, 0], [0, e^{iπ/4}]]",
+}
+
+
+def linkify(html: str) -> str:
+    """Turn bold terms of a lesson into links to their concept cards."""
+    def sub(m):
+        word = re.sub(r"<[^>]+>", "", m.group(1))
+        cid = word.strip() if word.strip() in GATES else concepts.find_by_term(word)
+        return f'<a href="concept:{cid}"><b>{m.group(1)}</b></a>' if cid else m.group(0)
+    return re.sub(r"<b>(.*?)</b>", sub, html)
+
+
 class QubitPage(QWidget):
+    glossaryRequested = Signal(str)
+
     def __init__(self, qubit: Qubit | None = None, step: int = 0, history=None,
                  parent=None) -> None:
         super().__init__(parent)
@@ -51,6 +81,9 @@ class QubitPage(QWidget):
         self._timer.setInterval(16)
         self._timer.timeout.connect(self._tick)
         self._anim = None
+        self.explain_mode = False
+        self.popup: ConceptPopup | None = None
+        self.last_gate: str | None = None
         self._build()
         self._show_step(self.step, apply_setup=qubit is None)
         self._refresh()
@@ -65,11 +98,14 @@ class QubitPage(QWidget):
         left_card, left = _card()
         self.sphere = BlochSphere()
         left.addWidget(self.sphere, 1)
-        hint = _label(t("sphere.hint"), "muted")
+        self.sphere.conceptClicked.connect(self.show_concept)
+        hint = _label(t("hint.sphere"), "muted")
         hint.setAlignment(Qt.AlignCenter)
         left.addWidget(hint)
 
-        left.addWidget(_label(t("ctl.gates"), "h2"))
+        gates_h = _label(t("ctl.gates"), "h2")
+        self._explainable(gates_h, "gate")
+        left.addWidget(gates_h)
         gates_row = QHBoxLayout()
         self.gate_buttons: dict[str, QPushButton] = {}
         for name in GATES:
@@ -78,22 +114,29 @@ class QubitPage(QWidget):
             b.setToolTip(t("gate." + name))
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _=False, n=name: self.apply_gate(n))
+            self._explainable(b, name, action=True)
             gates_row.addWidget(b)
             self.gate_buttons[name] = b
         gates_row.addStretch(1)
         self.reset_btn = QPushButton(theme.label(t("ctl.reset")))
         self.reset_btn.setCursor(Qt.PointingHandCursor)
         self.reset_btn.clicked.connect(self.reset)
+        self._explainable(self.reset_btn, "ket0", action=True)
         gates_row.addWidget(self.reset_btn)
         left.addLayout(gates_row)
 
         hist_row = QHBoxLayout()
-        hist_row.addWidget(_label(t("ctl.history"), "muted", wrap=False))
+        hist_title = _label(t("ctl.history"), "muted", wrap=False)
+        self._explainable(hist_title, "history")
+        hist_row.addWidget(hist_title)
         self.history_lbl = _label("", None)
+        self._explainable(self.history_lbl, "history")
         hist_row.addWidget(self.history_lbl, 1)
         left.addLayout(hist_row)
 
-        left.addWidget(_label(t("ctl.angles"), "h2"))
+        angles_h = _label(t("ctl.angles"), "h2")
+        self._explainable(angles_h, "bloch")
+        left.addWidget(angles_h)
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         self.theta = QSlider(Qt.Horizontal)
@@ -104,10 +147,15 @@ class QubitPage(QWidget):
         self.phi_val = _label("", wrap=False)
         for v in (self.theta_val, self.phi_val):
             v.setMinimumWidth(48)
-        grid.addWidget(_label(t("ctl.theta"), wrap=False), 0, 0)
+        theta_l, phi_l = _label(t("ctl.theta"), wrap=False), _label(t("ctl.phi"), wrap=False)
+        for w, cid, act in ((theta_l, "theta", False), (self.theta, "theta", True),
+                            (self.theta_val, "theta", False), (phi_l, "phi", False),
+                            (self.phi, "phi", True), (self.phi_val, "phi", False)):
+            self._explainable(w, cid, action=act)
+        grid.addWidget(theta_l, 0, 0)
         grid.addWidget(self.theta, 0, 1)
         grid.addWidget(self.theta_val, 0, 2)
-        grid.addWidget(_label(t("ctl.phi"), wrap=False), 1, 0)
+        grid.addWidget(phi_l, 1, 0)
         grid.addWidget(self.phi, 1, 1)
         grid.addWidget(self.phi_val, 1, 2)
         grid.setColumnStretch(1, 1)
@@ -128,13 +176,16 @@ class QubitPage(QWidget):
         top.addWidget(self.step_lbl)
         les.addLayout(top)
         self.body = QTextBrowser()
-        self.body.setOpenExternalLinks(True)
+        self.body.setOpenLinks(False)
+        self.body.anchorClicked.connect(self._on_anchor)
         self.body.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
-        self.body.setMinimumHeight(110)
+        self.body.setMinimumHeight(150)
         self.body.document().setDefaultStyleSheet(
             f"p {{ margin: 0 0 8px 0; line-height: 140%; }} b {{ color: {theme.TEXT}; }}"
-            f"li {{ margin-bottom: 4px; }}")
+            f"li {{ margin-bottom: 4px; }} a {{ color: {theme.LINK}; text-decoration: underline; }}")
         les.addWidget(self.body, 1)
+        self.expert_lbl = _label("", "expert")
+        les.addWidget(self.expert_lbl)
         self.task_lbl = _label("", "task")
         les.addWidget(self.task_lbl)
         self.done_lbl = _label(theme.label(t("les.done")), "done")
@@ -153,17 +204,30 @@ class QubitPage(QWidget):
         right.addWidget(les_card, 1)
 
         st_card, st = _card()
-        st.addWidget(_label(t("st.title"), "h2"))
+        st_title = _label(t("st.title"), "h2")
+        self._explainable(st_title, "qubit")
+        st.addWidget(st_title)
         self.ket_lbl = _label("", "ket")
-        self.ket_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._explainable(self.ket_lbl, "ket")
         st.addWidget(self.ket_lbl)
+        self.plain_lbl = _label("", None)
+        self._explainable(self.plain_lbl, "probability")
+        st.addWidget(self.plain_lbl)
         self.angles_lbl = _label("", "muted")
+        self._explainable(self.angles_lbl, "bloch")
         st.addWidget(self.angles_lbl)
-        st.addWidget(_label(t("st.prob"), None))
+        self.expert_state = _label("", "expert")
+        self._explainable(self.expert_state, "amplitude")
+        st.addWidget(self.expert_state)
+        prob_l = _label(t("st.prob"), None)
+        self._explainable(prob_l, "probability")
+        st.addWidget(prob_l)
         self.bars = ProbBars()
+        self._explainable(self.bars, "probability")
         st.addWidget(self.bars)
         self.hist = Histogram()
         self.hist.empty_text = t("st.sample.empty")
+        self._explainable(self.hist, "histogram")
         btns = QHBoxLayout()
         self.measure_btn = QPushButton(theme.label(t("st.measure")))
         self.measure_btn.setObjectName("primary")
@@ -172,18 +236,31 @@ class QubitPage(QWidget):
             b.setCursor(Qt.PointingHandCursor)
         self.measure_btn.clicked.connect(self.measure)
         self.sample_btn.clicked.connect(self.sample)
+        self._explainable(self.measure_btn, "measurement", action=True)
+        self._explainable(self.sample_btn, "shots", action=True)
         btns.addWidget(self.measure_btn)
         btns.addWidget(self.sample_btn)
         st.addLayout(btns)
         out = QHBoxLayout()
         self.result_lbl = _label("", "result")
         self.result_lbl.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self._explainable(self.result_lbl, "collapse")
         out.addWidget(self.result_lbl, 1)
         out.addWidget(self.hist, 1)
         st.addLayout(out, 1)
         right.addWidget(st_card, 1)
 
-        root.addLayout(right, 3)
+        # the right column scrolls instead of squeezing its cards when the window is short
+        holder = QWidget()
+        holder.setObjectName("rightcol")
+        holder.setLayout(right)
+        right.setContentsMargins(0, 0, 4, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(holder)
+        root.addWidget(scroll, 3)
 
     # ---- lesson -------------------------------------------------------
     def _show_step(self, i: int, apply_setup: bool = True) -> None:
@@ -192,7 +269,9 @@ class QubitPage(QWidget):
         s = MODULE1[i]
         self.step_lbl.setText(t("les.step", i=i + 1, n=len(MODULE1)))
         self.step_title.setText(t(s.key + ".title"))
-        self.body.setHtml(t(s.key + ".body"))
+        self.body.setHtml(linkify(t(s.key + ".body")))
+        self.expert_lbl.setText(t(s.key + ".expert"))
+        self.expert_lbl.setVisible(level() == "expert")
         task = t(s.key + ".task") if s.check else ""
         self.task_lbl.setText(f"<b>{theme.label(t('les.task'))}:</b> {task}" if task else "")
         self.task_lbl.setVisible(bool(task))
@@ -224,12 +303,13 @@ class QubitPage(QWidget):
         g = GATES[name]
         start = self.qubit.bloch()
         target = self.qubit.copy().apply(g)
+        self.last_gate = name
         self.history.append(name)
         self._refresh_history()
         self.sphere.clear_trail()
         self.sphere.set_axis(g.axis, name)
-        self._start_anim(lambda u: rotate_vector(start, g.axis, g.angle * u), GATE_MS,
-                         target, "gate")
+        self._start_anim(lambda u: rotate_vector(start, g.axis, g.angle * u),
+                         int(GATE_MS / _speed()), target, "gate")
 
     def measure(self) -> None:
         if self._anim:
@@ -243,7 +323,7 @@ class QubitPage(QWidget):
         self.result_lbl.setText(f"<span style='color:{color}'>{t('st.result', r=r)}</span>")
         self.history.append(f"M→{r}")
         self._refresh_history()
-        self._start_anim(lambda u: slerp(start, end, u), MEASURE_MS, q, "measure")
+        self._start_anim(lambda u: slerp(start, end, u), int(MEASURE_MS / _speed()), q, "measure")
 
     def sample(self) -> None:
         if self._anim:
@@ -300,6 +380,76 @@ class QubitPage(QWidget):
                   self.sample_btn, self.theta, self.phi):
             w.setEnabled(not busy)
 
+    # ---- click to learn -------------------------------------------------
+    def _explainable(self, w: QWidget, cid: str, action: bool = False) -> None:
+        """Clicking ``w`` (right-click, or any click in explain mode) opens ``cid``'s card."""
+        w.setProperty("concept", cid)
+        w.setProperty("conceptAction", action)
+        w.installEventFilter(self)
+        if not action:
+            w.setCursor(Qt.PointingHandCursor)
+            if not w.toolTip():
+                card = concepts.card(cid, language())
+                w.setToolTip(f"<b>{card['title']}</b><br>{card['short']}<br><i>{t('hint.click')}</i>")
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802 - Qt API
+        cid = obj.property("concept") if hasattr(obj, "property") else None
+        if not cid:
+            return False
+        et = ev.type()
+        if et == QEvent.ContextMenu:
+            return True
+        if et in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.MouseButtonRelease):
+            btn = ev.button()
+            wants = btn == Qt.RightButton or (
+                btn == Qt.LeftButton and (self.explain_mode or not obj.property("conceptAction")))
+            if not wants:
+                return False
+            if et == QEvent.MouseButtonRelease:
+                self.show_concept(cid, ev.globalPosition().toPoint())
+            return True
+        return False
+
+    def show_concept(self, cid: str, pos: QPoint | None = None) -> None:
+        if cid not in concepts.C:
+            return
+        if self.popup is None:
+            self.popup = ConceptPopup(self)
+            self.popup.action.connect(self.do_action)
+            self.popup.levelChanged.connect(lambda _lv: self.refresh_level())
+            self.popup.openGlossary.connect(self.glossaryRequested.emit)
+        self.popup.show_concept(cid, pos or QCursor.pos())
+
+    def do_action(self, a) -> None:
+        kind, val = a
+        if kind == "gate":
+            self.apply_gate(val)
+        elif kind == "state" and not self._anim:
+            names = {"zero": (0, 0, 1), "one": (0, 0, -1), "plus": (1, 0, 0),
+                     "minus": (-1, 0, 0), "plusi": (0, 1, 0), "minusi": (0, -1, 0)}
+            end = names[val]
+            start = self.qubit.bloch()
+            target = Qubit.from_bloch(*end)
+            self.sphere.clear_trail()
+            self.sphere.set_axis(None)
+            self._start_anim(lambda u: slerp(start, end, u), int(GATE_MS / _speed()), target, "slider")
+
+    def set_explain_mode(self, on: bool) -> None:
+        self.explain_mode = on
+        if on:
+            self.setCursor(Qt.WhatsThisCursor)
+        else:
+            self.unsetCursor()
+
+    def refresh_level(self) -> None:
+        self.expert_lbl.setVisible(level() == "expert")
+        self._refresh(sliders=False)
+
+    def _on_anchor(self, url) -> None:
+        s = url.toString()
+        if s.startswith("concept:"):
+            self.show_concept(s.split(":", 1)[1], QCursor.pos())
+
     # ---- view ---------------------------------------------------------
     def _refresh_history(self) -> None:
         self.history_lbl.setText(" → ".join(self.history[-14:]) if self.history
@@ -320,6 +470,17 @@ class QubitPage(QWidget):
         p0, p1 = q.probabilities()
         self.bars.set_probs(p0, p1)
         self._refresh_history()
+        lv = level()
+        self.ket_lbl.setVisible(lv != "basic")
+        self.angles_lbl.setVisible(lv != "basic")
+        self.plain_lbl.setVisible(lv == "basic")
+        self.plain_lbl.setText(t("basic.prob", p0=_pct(p0), p1=_pct(p1)))
+        self.expert_state.setVisible(lv == "expert")
+        if lv == "expert":
+            line = f"{t('expert.expect')}: ⟨X⟩ = {x:+.3f} · ⟨Y⟩ = {y:+.3f} · ⟨Z⟩ = {z:+.3f}"
+            if self.last_gate:
+                line += f"<br>{t('expert.lastgate')}: {self.last_gate} = {GATE_MATRIX[self.last_gate]}"
+            self.expert_state.setText(line)
         if sliders:
             for s, v in ((self.theta, round(math.degrees(th))),
                          (self.phi, round(math.degrees(ph)) % 360)):
@@ -328,6 +489,11 @@ class QubitPage(QWidget):
                 s.blockSignals(False)
         self.theta_val.setText(f"{self.theta.value()}°")
         self.phi_val.setText(f"{self.phi.value()}°")
+
+
+def _pct(x: float) -> str:
+    v = round(x * 100, 1)
+    return f"{v:.0f}" if abs(v - round(v)) < 1e-9 else f"{v:.1f}"
 
 
 def _c(z: complex) -> str:

@@ -43,3 +43,29 @@ def test_theme_cli(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(settings, "_cache", None)
     assert settings.get("theme") == "gece"
     assert main(["theme", "nope"]) == 2
+
+
+def test_update_check(monkeypatch, capsys):
+    from qubitz.core import update as up
+    monkeypatch.setattr(up, "latest_version", lambda timeout=5.0: "99.0.0")
+    assert main(["--lang", "en", "update", "--check"]) == 0
+    out = capsys.readouterr().out
+    assert "99.0.0" in out
+    monkeypatch.setattr(up, "latest_version", lambda timeout=5.0: "0.0.1")
+    assert main(["--lang", "en", "update"]) == 0
+    assert "latest version" in capsys.readouterr().out
+
+
+def test_version_compare():
+    from qubitz.core.update import is_newer
+    assert is_newer("0.0.10", "0.0.9") and not is_newer("0.0.4", "0.0.4") and is_newer("0.1.0", "0.0.99")
+
+
+def test_update_command_runs_this_python():
+    import sys
+    from qubitz.core import update as up
+    info = up.InstallInfo(editable=False, location="/x", user=True, writable=True,
+                          externally_managed=True, in_venv=False)
+    cmd = up.update_command(info)
+    assert cmd[:4] == [sys.executable, "-m", "pip", "install"]
+    assert "--user" in cmd and "--break-system-packages" in cmd and cmd[-1] != "--force-reinstall"

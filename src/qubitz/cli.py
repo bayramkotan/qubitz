@@ -58,6 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--shots", "-n", type=int, default=1000)
     m.add_argument("--seed", type=int, default=None)
     sub.add_parser("gates", help="list the gates and what they do")
+    up = sub.add_parser("update", help="check PyPI for a new version and update this installation")
+    up.add_argument("--check", action="store_true", help="only check, do not install")
     th = sub.add_parser("theme", help="show the window themes, or choose one")
     th.add_argument("name", nargs="?", help="theme to use from the next start")
     return p
@@ -75,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
         i18n._lang = args.lang  # this run only; the saved setting is untouched
     if args.cmd in (None, "gui"):
         return _gui()
+    if args.cmd == "update":
+        return _update(args.check)
     if args.cmd == "theme":
         return _theme(args.name)
     if args.cmd == "gates":
@@ -96,6 +100,32 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  0 │{_bar(z, shots)}│ {z}")
         print(f"  1 │{_bar(o, shots)}│ {o}")
     return 0
+
+
+def _update(check_only: bool) -> int:
+    from .core import update as up
+    try:
+        latest = up.latest_version()
+    except Exception as exc:  # noqa: BLE001 - network errors of every kind
+        print(i18n.t("up.fail", e=exc), file=sys.stderr)
+        return 1
+    if not up.is_newer(latest):
+        print(i18n.t("up.latest", v=__version__))
+        return 0
+    print(i18n.t("up.new", new=latest, cur=__version__))
+    info = up.install_info()
+    if info.editable:
+        print(i18n.t("up.dev"))
+        return 0
+    cmd = up.update_command(info)
+    if check_only or not info.writable:
+        print(i18n.t("up.cmd"))
+        print("  " + up.shell_text(cmd))
+        return 0
+    code, out = up.run_update(info)
+    print(out)
+    print(i18n.t("up.done") if code == 0 else i18n.t("up.err"))
+    return code
 
 
 def _theme(name: str | None) -> int:
