@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
-                               QPushButton, QVBoxLayout, QWidget)
+                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import __version__, i18n, settings
 from ..content import concepts
@@ -18,9 +18,17 @@ from . import theme
 from .dialogs import (DEFAULTS, LINKS, SIZES, AboutDialog, SettingsDialog, ShortcutsDialog,
                       UpdateChecker, UpdateDialog, open_url)
 from .explain import GlossaryDialog
+from .m2_gates import GatesPage
+from .m3_measure import MeasurePage
+from .m4_entangle import EntanglePage
+from .m5_circuit import CircuitPage
+from .m6_algorithms import AlgorithmsPage
+from .m7_noise import NoisePage
 from .qubit_page import QubitPage
+from .tour import TourOverlay
 
 MODULES = ["nav.m1", "nav.m2", "nav.m3", "nav.m4", "nav.m5", "nav.m6", "nav.m7"]
+PAGE_CLASSES = [GatesPage, MeasurePage, EntanglePage, CircuitPage, AlgorithmsPage, NoisePage]
 
 
 class MainWindow(QMainWindow):
@@ -30,6 +38,8 @@ class MainWindow(QMainWindow):
         self.resize(1360, 880)
         self.setMinimumSize(1100, 740)
         self.page: QubitPage | None = None
+        self.pages: list = []
+        self.module = int(settings.get("module", 0) or 0)
         self.explain_mode = False
         self.new_version: str | None = None
         self.glossary: GlossaryDialog | None = None
@@ -37,10 +47,13 @@ class MainWindow(QMainWindow):
         self._shortcuts()
         if settings.get("check_updates", True):
             QTimer.singleShot(1500, self._check_updates_quietly)
+        if not settings.get("tour_done", False):
+            QTimer.singleShot(700, self.start_tour)
 
     # ---- building -----------------------------------------------------
     def _build(self) -> None:
         old = self.page
+        QApplication.instance().setLayoutDirection(Qt.RightToLeft if i18n.is_rtl() else Qt.LeftToRight)
         central = QWidget()
         root = QVBoxLayout(central)
         root.setContentsMargins(20, 12, 20, 12)
@@ -77,6 +90,7 @@ class MainWindow(QMainWindow):
         header.addWidget(self.level_box)
         header.addSpacing(18)
 
+        self.swatches = []
         theme_lbl = QLabel(t("theme.label") + ": " + t("theme." + theme.KEY))
         theme_lbl.setObjectName("muted")
         header.addWidget(theme_lbl)
@@ -95,6 +109,7 @@ class MainWindow(QMainWindow):
                 f"border: 2px solid {ring}; border-radius: 13px; padding: 0; }}")
             b.clicked.connect(lambda _=False, k=key: self.set_theme(k))
             header.addWidget(b)
+            self.swatches.append(b)
         header.addSpacing(18)
         lang_lbl = QLabel(t("lang"))
         lang_lbl.setObjectName("muted")
@@ -116,19 +131,15 @@ class MainWindow(QMainWindow):
         body = QHBoxLayout()
         body.setSpacing(16)
         nav = QListWidget()
+        self.nav = nav
         nav.setFixedWidth(290)
         nav.setWordWrap(True)
         nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         title = QListWidgetItem(t("nav.title").upper())
         title.setFlags(Qt.NoItemFlags)
         nav.addItem(title)
-        for i, key in enumerate(MODULES):
-            item = QListWidgetItem(t(key) if i == 0 or not theme.EMOJI else f"{t(key)}  🔒")
-            if i > 0:
-                item.setFlags(Qt.NoItemFlags)
-                item.setToolTip(t("nav.soon"))
-            nav.addItem(item)
-        nav.setCurrentRow(1)
+        for key in MODULES:
+            nav.addItem(QListWidgetItem(t(key)))
         body.addWidget(nav)
 
         if old is not None:
@@ -139,9 +150,19 @@ class MainWindow(QMainWindow):
             self.page.sphere.yaw, self.page.sphere.pitch = old.sphere.yaw, old.sphere.pitch
         else:
             self.page = QubitPage()
-        self.page.set_explain_mode(self.explain_mode)
-        self.page.glossaryRequested.connect(self.open_glossary)
-        body.addWidget(self.page, 1)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.page)
+        self.pages = [self.page] + [cls() for cls in PAGE_CLASSES]
+        for pg in self.pages[1:]:
+            self.stack.addWidget(pg)
+        for pg in self.pages:
+            pg.set_explain_mode(self.explain_mode)
+            pg.glossaryRequested.connect(self.open_glossary)
+        body.addWidget(self.stack, 1)
+        nav.currentRowChanged.connect(lambda r: self.set_module(r - 1))
+        self.module = max(0, min(len(self.pages) - 1, self.module))
+        nav.setCurrentRow(self.module + 1)
+        self.stack.setCurrentIndex(self.module)
         root.addLayout(body, 1)
         self.setCentralWidget(central)
         self._build_menus()
@@ -174,7 +195,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         mb.clear()
         f = mb.addMenu(t("menu.file"))
-        self._act(f, t("act.reset"), lambda: self.page.reset(), "Ctrl+R")
+        self._act(f, t("act.reset"), lambda: self.current().reset(), "Ctrl+R")
         f.addSeparator()
         self._act(f, t("act.save"), self.save_state, "Ctrl+S")
         self._act(f, t("act.open"), self.open_state, "Ctrl+O")
@@ -196,22 +217,18 @@ class MainWindow(QMainWindow):
         self._act(v, t("act.view0"), self.reset_view, "Ctrl+0")
 
         le = mb.addMenu(t("menu.learn"))
-        mods = le.addMenu(t("act.modules"))
-        for i, key in enumerate(MODULES):
-            a = QAction(t(key) if i == 0 else f"{t(key)} — {t('nav.soon')}", self)
-            a.setCheckable(True)
-            a.setChecked(i == 0)
-            a.setEnabled(i == 0)
-            mods.addAction(a)
+        self._radio(le.addMenu(t("act.modules")), [(i, t(k)) for i, k in enumerate(MODULES)],
+                    self.module, self.set_module)
         self._act(le, t("act.glossary"), lambda: self.open_glossary(""), "Ctrl+G")
         self.explain_action = self._act(le, t("act.explain"), lambda c: self.set_explain_mode(c),
                                         "F1", checkable=True, checked=self.explain_mode)
         self._radio(le.addMenu(t("act.level")), [(lv, t("level." + lv)) for lv in concepts.LEVELS],
                     settings.get("level", "standard"), self.set_level)
         le.addSeparator()
-        self._act(le, t("act.prev"), lambda: self.page._show_step(self.page.step - 1), "Alt+Left")
-        self._act(le, t("act.next"), lambda: self.page._show_step(self.page.step + 1), "Alt+Right")
+        self._act(le, t("act.prev"), lambda: self.lesson_step(-1), "Alt+Left")
+        self._act(le, t("act.next"), lambda: self.lesson_step(1), "Alt+Right")
         self._act(le, t("act.restart"), self.restart_lesson)
+        self._act(le, t("act.tour"), self.start_tour)
 
         s = mb.addMenu(t("menu.settings"))
         self._act(s, t("act.settings"), self.open_settings, "Ctrl+,")
@@ -245,9 +262,53 @@ class MainWindow(QMainWindow):
 
     def _shortcuts(self) -> None:
         for name in GATES:
-            QShortcut(QKeySequence(name), self, lambda n=name: self.page.apply_gate(n))
-        QShortcut(QKeySequence("M"), self, lambda: self.page.measure())
-        QShortcut(QKeySequence("Shift+M"), self, lambda: self.page.sample())
+            QShortcut(QKeySequence(name), self, lambda n=name: self._call("apply_gate", n))
+        QShortcut(QKeySequence("M"), self, lambda: self._call("measure"))
+        QShortcut(QKeySequence("Shift+M"), self, lambda: self._call("sample"))
+
+    # ---- tour ---------------------------------------------------------
+    def start_tour(self) -> None:
+        if not self.isVisible():
+            return
+        self.set_module(0)
+        pg = self.page
+        steps = [
+            (lambda: None, "tour.s1"), (lambda: self.nav, "tour.s2"), (lambda: pg.sphere, "tour.s3"),
+            (lambda: pg.gate_buttons["H"], "tour.s4"), (lambda: pg.body, "tour.s5"),
+            (lambda: pg.bars, "tour.s6"), (lambda: self.explain_btn, "tour.s7"),
+            (lambda: self.level_box, "tour.s8"),
+            (lambda: self.swatches[len(self.swatches) // 2] if self.swatches else None, "tour.s9"),
+            (lambda: self.menuBar(), "tour.s10"),
+        ]
+        self._tour = TourOverlay(self, steps, on_finish=lambda: settings.set("tour_done", True))
+        self._tour.start()
+
+    # ---- modules ------------------------------------------------------
+    def current(self):
+        return self.pages[self.module] if self.pages else self.page
+
+    def _call(self, method: str, *args) -> None:
+        fn = getattr(self.current(), method, None)
+        if callable(fn):
+            fn(*args)
+
+    def set_module(self, i: int) -> None:
+        if not 0 <= i < len(self.pages):
+            return
+        self.module = i
+        settings.set("module", i)
+        self.stack.setCurrentIndex(i)
+        if self.nav.currentRow() != i + 1:
+            self.nav.blockSignals(True)
+            self.nav.setCurrentRow(i + 1)
+            self.nav.blockSignals(False)
+
+    def lesson_step(self, d: int) -> None:
+        pg = self.current()
+        if pg is self.page:
+            pg._show_step(pg.step + d)
+        else:
+            pg.lesson.show_step(pg.lesson.step + d)
 
     # ---- actions ------------------------------------------------------
     def _restyle(self) -> None:
@@ -279,12 +340,14 @@ class MainWindow(QMainWindow):
             self.level_box.blockSignals(True)
             self.level_box.setCurrentIndex(self.level_box.findData(lv))
             self.level_box.blockSignals(False)
-        self.page.refresh_level()
+        for pg in self.pages:
+            pg.refresh_level()
         self._build_menus()
 
     def set_explain_mode(self, on: bool) -> None:
         self.explain_mode = bool(on)
-        self.page.set_explain_mode(self.explain_mode)
+        for pg in self.pages:
+            pg.set_explain_mode(self.explain_mode)
         self.banner.setVisible(self.explain_mode)
         for w in (self.explain_btn, getattr(self, "explain_action", None)):
             if w is not None and w.isChecked() != self.explain_mode:
@@ -296,11 +359,18 @@ class MainWindow(QMainWindow):
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
 
     def reset_view(self) -> None:
-        self.page.sphere.mouseDoubleClickEvent(None)
+        sphere = getattr(self.current(), "sphere", None)
+        if sphere is not None:
+            sphere.mouseDoubleClickEvent(None)
 
     def restart_lesson(self) -> None:
-        self.page.done = set()
-        self.page._show_step(0)
+        pg = self.current()
+        if pg is self.page:
+            pg.done = set()
+            pg._show_step(0)
+        else:
+            pg.lesson.done = set()
+            pg.lesson.show_step(0)
 
     def open_glossary(self, cid: str = "") -> None:
         if self.glossary is None:
@@ -315,7 +385,7 @@ class MainWindow(QMainWindow):
         self.glossary.activateWindow()
 
     def page_action(self, a) -> None:
-        self.page.do_action(a)
+        self.current().do_action(a)
 
     def open_settings(self) -> None:
         before = (i18n.language(), settings.get("theme"), settings.get("font_scale", 1.0))

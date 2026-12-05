@@ -13,6 +13,7 @@ class ProbBars(QWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        self.setLayoutDirection(Qt.LeftToRight)
         self.p = (1.0, 0.0)
         self.setMinimumHeight(74)
 
@@ -22,6 +23,7 @@ class ProbBars(QWidget):
 
     def paintEvent(self, _e) -> None:
         p = QPainter(self)
+        p.setLayoutDirection(Qt.LeftToRight)
         p.setRenderHint(QPainter.Antialiasing)
         w = self.width()
         label_w, pct_w, row_h, gap = 34, 70, 26, 12
@@ -51,6 +53,7 @@ class Histogram(QWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        self.setLayoutDirection(Qt.LeftToRight)
         self.counts: tuple[int, int] | None = None
         self.empty_text = ""
         self.setMinimumHeight(110)
@@ -61,6 +64,7 @@ class Histogram(QWidget):
 
     def paintEvent(self, _e) -> None:
         p = QPainter(self)
+        p.setLayoutDirection(Qt.LeftToRight)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         if not self.counts:

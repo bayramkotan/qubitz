@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPoint, QPointF, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPainterPath, QPen,
                            QRadialGradient)
 from PySide6.QtWidgets import QSizePolicy, QWidget
@@ -22,9 +22,12 @@ DEFAULT_PITCH = 18.0
 class BlochSphere(QWidget):
     conceptClicked = Signal(str, QPoint)
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, compact: bool = False, title: str = "") -> None:
         super().__init__(parent)
-        self.setMinimumSize(380, 380)
+        self.setLayoutDirection(Qt.LeftToRight)
+        self.compact = compact
+        self.title = title
+        self.setMinimumSize(*((150, 150) if compact else (380, 380)))
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setCursor(Qt.OpenHandCursor)
         self.vec = (0.0, 0.0, 1.0)
@@ -74,8 +77,11 @@ class BlochSphere(QWidget):
     def paintEvent(self, _event) -> None:
         w, h = self.width(), self.height()
         self._cx, self._cy = w / 2, h / 2
-        self._r = min(w, h) * 0.36
+        self._r = min(w, h * 0.82) * (0.40 if self.compact else 0.36)
+        if self.compact:
+            self._cy = h * 0.44
         p = QPainter(self)
+        p.setLayoutDirection(Qt.LeftToRight)
         p.setRenderHint(QPainter.Antialiasing)
 
         self._draw_circles(p, front=False)
@@ -206,6 +212,9 @@ class BlochSphere(QWidget):
         p.drawEllipse(base, 3.0, 3.0)
 
     def _draw_labels(self, p) -> None:
+        if self.compact:
+            self._draw_compact_labels(p)
+            return
         f = QFont(theme.FONT_HEAD) if theme.FONT_HEAD else QFont(self.font())
         if theme.FONT_HEAD:
             f.setFamilies(["JetBrains Mono", theme.FONT_HEAD])
@@ -228,6 +237,25 @@ class BlochSphere(QWidget):
         for pos, text in (((1.12, 0, 0), "x"), ((0, 1.12, 0), "y"), ((0, 0, 1.12), "z")):
             sx, sy, _ = self._project(pos)
             p.drawText(QPointF(sx + 6, sy - 4), text)
+
+    def _draw_compact_labels(self, p) -> None:
+        f = QFont(self.font())
+        f.setFamilies(["JetBrains Mono", "Cascadia Code", "DejaVu Sans Mono", "monospace"])
+        f.setPointSizeF(9 * theme.SCALE)
+        f.setBold(True)
+        p.setFont(f)
+        for pos, text, color in (((0, 0, 1.3), "|0⟩", theme.ZERO_TEXT), ((0, 0, -1.3), "|1⟩", theme.ONE_TEXT)):
+            sx, sy, _ = self._project(pos)
+            p.setPen(QColor(color))
+            p.drawText(QPointF(sx - 10, sy + 4), text)
+        x, y, z = self.vec
+        r = (x * x + y * y + z * z) ** 0.5
+        f.setBold(False)
+        f.setPointSizeF(8.5 * theme.SCALE)
+        p.setFont(f)
+        p.setPen(QColor(theme.MUTED))
+        text = (f"{self.title} · " if self.title else "") + f"|r| = {r:.2f}"
+        p.drawText(QRectF(0, self._cy + self._r * 1.42, self.width(), 18), Qt.AlignCenter, text)
 
     # ---- interaction --------------------------------------------------
     def mousePressEvent(self, e) -> None:

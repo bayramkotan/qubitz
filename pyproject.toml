@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qubitz"
-version = "0.0.5"
+version = "0.0.7"
 description = "Learn how quantum computers work — an interactive, beginner-friendly quantum simulator (GUI + CLI)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -34,7 +34,7 @@ qz = "qubitz.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-qubitz = ["assets/fonts/*.ttf", "assets/fonts/licenses/*.txt"]
+qubitz = ["assets/*.png", "assets/fonts/*.ttf", "assets/fonts/licenses/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

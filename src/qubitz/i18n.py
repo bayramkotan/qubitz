@@ -450,6 +450,27 @@ STRINGS: dict[str, dict[str, str]] = {
     },
 }
 
+def _merge() -> None:
+    from .content import ui_translations as ui
+    from .content.modules_text import EN, TR
+    STRINGS["tr"].update(TR)
+    STRINGS["en"].update(EN)
+    import re
+    for i, lang in enumerate(ui.LANGS):
+        rows = {key: row[i] for key, row in ui.T.items()}
+        if lang in ui.RTL:   # keep kets like |0⟩ left-to-right inside right-to-left text
+            rows = {k: re.sub(r"(\|[^|⟩]*⟩)", "\u2066\\1\u2069", v) for k, v in rows.items()}
+        STRINGS[lang] = rows
+        LANGUAGES[lang] = ui.NAMES[lang]
+
+
+def is_rtl(lang: str | None = None) -> bool:
+    from .content.ui_translations import RTL
+    return (lang or language()) in RTL
+
+
+_merge()
+
 _lang = None
 
 

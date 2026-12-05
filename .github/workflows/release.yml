@@ -130,3 +130,76 @@ jobs:
           else
             cargo publish --locked
           fi
+
+  binaries:
+    name: Portable build (${{ matrix.os }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            asset: qubitz-linux-x86_64.tar.gz
+          - os: windows-latest
+            asset: qubitz-windows-x64.zip
+          - os: macos-latest
+            asset: qubitz-macos-arm64.zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install . pyinstaller pillow
+      - name: Linux (single file)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libxkbcommon-x11-0 libxcb-cursor0 libegl1
+          pyinstaller --noconfirm --onefile --name qubitz --collect-data qubitz --icon src/qubitz/assets/icon.png packaging/qubitz_entry.py
+          tar -czf ${{ matrix.asset }} -C dist qubitz
+          rm -rf build dist/qubitz
+          wget -q -O appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          packaging/build_appimage.sh "$PWD/appimagetool"
+          mv dist/qubitz-x86_64.AppImage qubitz-x86_64.AppImage
+      - name: Windows (single .exe)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name qubitz --collect-data qubitz --icon src/qubitz/assets/icon.png packaging/qubitz_entry.py
+          Compress-Archive -Path dist/qubitz.exe -DestinationPath ${{ matrix.asset }}
+      - name: macOS (.app)
+        if: runner.os == 'macOS'
+        run: |
+          pyinstaller --noconfirm --windowed --name qubitz --collect-data qubitz --icon src/qubitz/assets/icon.png packaging/qubitz_entry.py
+          ditto -c -k --keepParent dist/qubitz.app ${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: |
+            ${{ matrix.asset }}
+            qubitz-x86_64.AppImage
+          if-no-files-found: warn
+
+  github-release:
+    name: GitHub Release with portable builds
+    needs: binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          files: assets/*
+          fail_on_unmatched_files: true

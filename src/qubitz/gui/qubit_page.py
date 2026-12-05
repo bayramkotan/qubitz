@@ -6,8 +6,7 @@ import re
 import time
 
 import numpy as np
-from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
-from PySide6.QtGui import QCursor
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QSizePolicy, QSlider, QTextBrowser, QVBoxLayout,
                                QWidget)
@@ -16,9 +15,9 @@ from .. import settings
 from ..content import concepts
 from ..core import GATES, Qubit, rotate_vector, slerp
 from ..core.lessons import MODULE1, setup_state
-from ..i18n import language, t
+from ..i18n import t
 from . import theme
-from .explain import ConceptPopup, level
+from .explain import ExplainMixin, level
 from .bloch_widget import BlochSphere
 from .charts import Histogram, ProbBars
 
@@ -66,7 +65,7 @@ def linkify(html: str) -> str:
     return re.sub(r"<b>(.*?)</b>", sub, html)
 
 
-class QubitPage(QWidget):
+class QubitPage(ExplainMixin, QWidget):
     glossaryRequested = Signal(str)
 
     def __init__(self, qubit: Qubit | None = None, step: int = 0, history=None,
@@ -81,8 +80,7 @@ class QubitPage(QWidget):
         self._timer.setInterval(16)
         self._timer.timeout.connect(self._tick)
         self._anim = None
-        self.explain_mode = False
-        self.popup: ConceptPopup | None = None
+        self.init_explain()
         self.last_gate: str | None = None
         self._build()
         self._show_step(self.step, apply_setup=qubit is None)
@@ -186,6 +184,7 @@ class QubitPage(QWidget):
         les.addWidget(self.body, 1)
         self.expert_lbl = _label("", "expert")
         les.addWidget(self.expert_lbl)
+        les_card.setLayoutDirection(Qt.LeftToRight)   # lesson texts are Turkish/English
         self.task_lbl = _label("", "task")
         les.addWidget(self.task_lbl)
         self.done_lbl = _label(theme.label(t("les.done")), "done")
@@ -380,46 +379,6 @@ class QubitPage(QWidget):
                   self.sample_btn, self.theta, self.phi):
             w.setEnabled(not busy)
 
-    # ---- click to learn -------------------------------------------------
-    def _explainable(self, w: QWidget, cid: str, action: bool = False) -> None:
-        """Clicking ``w`` (right-click, or any click in explain mode) opens ``cid``'s card."""
-        w.setProperty("concept", cid)
-        w.setProperty("conceptAction", action)
-        w.installEventFilter(self)
-        if not action:
-            w.setCursor(Qt.PointingHandCursor)
-            if not w.toolTip():
-                card = concepts.card(cid, language())
-                w.setToolTip(f"<b>{card['title']}</b><br>{card['short']}<br><i>{t('hint.click')}</i>")
-
-    def eventFilter(self, obj, ev) -> bool:  # noqa: N802 - Qt API
-        cid = obj.property("concept") if hasattr(obj, "property") else None
-        if not cid:
-            return False
-        et = ev.type()
-        if et == QEvent.ContextMenu:
-            return True
-        if et in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.MouseButtonRelease):
-            btn = ev.button()
-            wants = btn == Qt.RightButton or (
-                btn == Qt.LeftButton and (self.explain_mode or not obj.property("conceptAction")))
-            if not wants:
-                return False
-            if et == QEvent.MouseButtonRelease:
-                self.show_concept(cid, ev.globalPosition().toPoint())
-            return True
-        return False
-
-    def show_concept(self, cid: str, pos: QPoint | None = None) -> None:
-        if cid not in concepts.C:
-            return
-        if self.popup is None:
-            self.popup = ConceptPopup(self)
-            self.popup.action.connect(self.do_action)
-            self.popup.levelChanged.connect(lambda _lv: self.refresh_level())
-            self.popup.openGlossary.connect(self.glossaryRequested.emit)
-        self.popup.show_concept(cid, pos or QCursor.pos())
-
     def do_action(self, a) -> None:
         kind, val = a
         if kind == "gate":
@@ -434,21 +393,9 @@ class QubitPage(QWidget):
             self.sphere.set_axis(None)
             self._start_anim(lambda u: slerp(start, end, u), int(GATE_MS / _speed()), target, "slider")
 
-    def set_explain_mode(self, on: bool) -> None:
-        self.explain_mode = on
-        if on:
-            self.setCursor(Qt.WhatsThisCursor)
-        else:
-            self.unsetCursor()
-
     def refresh_level(self) -> None:
         self.expert_lbl.setVisible(level() == "expert")
         self._refresh(sliders=False)
-
-    def _on_anchor(self, url) -> None:
-        s = url.toString()
-        if s.startswith("concept:"):
-            self.show_concept(s.split(":", 1)[1], QCursor.pos())
 
     # ---- view ---------------------------------------------------------
     def _refresh_history(self) -> None:

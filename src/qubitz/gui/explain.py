@@ -1,14 +1,15 @@
 """Click-to-learn: concept cards, the popup that shows them, and the glossary."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, Qt, Signal
+from PySide6.QtGui import QCursor
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from .. import i18n, settings
 from ..content import concepts
-from ..i18n import t
+from ..i18n import language, t
 
 LEVEL_KEY = "level"
 
@@ -251,3 +252,68 @@ class GlossaryDialog(QDialog):
             card = concepts.card(cid, i18n.language())
             hay = " ".join([card["title"], card["short"], card["basic"], card["standard"]]).lower()
             it.setHidden(bool(q) and q not in hay)
+
+
+class ExplainMixin:
+    """Click-to-learn for a page: every registered widget opens its concept card.
+
+    The page must define ``glossaryRequested = Signal(str)`` and ``do_action(a)``.
+    """
+
+    def init_explain(self) -> None:
+        self.explain_mode = False
+        self.popup: ConceptPopup | None = None
+
+    def _explainable(self, w: QWidget, cid: str, action: bool = False) -> None:
+        """Clicking ``w`` (right-click, or any click in explain mode) opens ``cid``'s card."""
+        w.setProperty("concept", cid)
+        w.setProperty("conceptAction", action)
+        w.installEventFilter(self)
+        if not action:
+            w.setCursor(Qt.PointingHandCursor)
+            if not w.toolTip():
+                card = concepts.card(cid, language())
+                w.setToolTip(f"<b>{card['title']}</b><br>{card['short']}<br><i>{t('hint.click')}</i>")
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802 - Qt API
+        cid = obj.property("concept") if hasattr(obj, "property") else None
+        if not cid:
+            return False
+        et = ev.type()
+        if et == QEvent.ContextMenu:
+            return True
+        if et in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.MouseButtonRelease):
+            btn = ev.button()
+            wants = btn == Qt.RightButton or (
+                btn == Qt.LeftButton and (self.explain_mode or not obj.property("conceptAction")))
+            if not wants:
+                return False
+            if et == QEvent.MouseButtonRelease:
+                self.show_concept(cid, ev.globalPosition().toPoint())
+            return True
+        return False
+
+    def show_concept(self, cid: str, pos: QPoint | None = None) -> None:
+        if cid not in concepts.C:
+            return
+        if self.popup is None:
+            self.popup = ConceptPopup(self)
+            self.popup.action.connect(self.do_action)
+            self.popup.levelChanged.connect(lambda _lv: self.refresh_level())
+            self.popup.openGlossary.connect(self.glossaryRequested.emit)
+        self.popup.show_concept(cid, pos or QCursor.pos())
+
+    def set_explain_mode(self, on: bool) -> None:
+        self.explain_mode = on
+        if on:
+            self.setCursor(Qt.WhatsThisCursor)
+        else:
+            self.unsetCursor()
+
+    def _on_anchor(self, url) -> None:
+        s = url.toString()
+        if s.startswith("concept:"):
+            self.show_concept(s.split(":", 1)[1], QCursor.pos())
+
+    def refresh_level(self) -> None:  # pages override when their text depends on the level
+        pass
