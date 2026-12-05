@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,12 +8,12 @@ version = "0.0.7"
 description = "Learn how quantum computers work — an interactive, beginner-friendly quantum simulator (GUI + CLI)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Bayram Kotan" }]
 keywords = ["quantum", "quantum computing", "qubit", "bloch sphere", "education", "simulator", "pyside6"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Intended Audience :: Education",
     "Topic :: Scientific/Engineering :: Physics",
