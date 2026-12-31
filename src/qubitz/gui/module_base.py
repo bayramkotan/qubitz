@@ -35,14 +35,15 @@ class Animator:
     def busy(self) -> bool:
         return self.job is not None
 
-    def run(self, ms: int, frame, done=None) -> None:
+    def run(self, ms: int, frame, done=None, ease: bool = True) -> None:
+        self.ease = ease
         self.job = (frame, done, time.perf_counter(), max(1, ms / speed()) / 1000.0)
         self.timer.start()
 
     def _tick(self) -> None:
         frame, done, t0, dur = self.job
         u = min(1.0, (time.perf_counter() - t0) / dur)
-        frame(0.5 - 0.5 * math.cos(math.pi * u))
+        frame(0.5 - 0.5 * math.cos(math.pi * u) if getattr(self, "ease", True) else u)
         if u >= 1.0:
             self.timer.stop()
             self.job = None

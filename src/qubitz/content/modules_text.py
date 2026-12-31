@@ -161,6 +161,17 @@ TR: dict[str, str] = {
     "m7.s3.expert": "1/T2 = 1/(2T1) + 1/T_φ. Faz bozunumu x, y bileşenlerini e^{−t/T2} ile söndürür; z değişmez (saf faz gürültüsü).",
     "m7.s4.title": "Neden hata düzeltme?", "m7.s4.body": "<p>Bir algoritma, kübitler unutmadan önce bitmelidir. Kapılar ~20–50 ns sürer; T2 ~100 µs ise ancak birkaç bin kapı sığar. Daha uzun hesaplar için <b>kuantum hata düzeltme</b> gerekir: birçok fiziksel kübit tek bir “mantıksal” kübiti korur. Tebrikler — bütün modülleri bitirdin!</p>",
     "m7.s4.task": "", "m7.s4.expert": "Yüzey kodu: eşik ~%1 hata; d mesafeli kod ~d² fiziksel kübit kullanır, mantıksal hata ~(p/p_th)^{(d+1)/2}.",
+    # live animations (v0.0.8)
+    "anim.coin.title": "Ölçüm = hileli bir yazı-tura",
+    "anim.coin.hint": "Para hilelidir: çemberdeki renkler hangi yüzün ne sıklıkla geleceğini gösterir. Bu oranları genlikler belirler. Para atılınca sonuç kesinleşir ve kübit o duruma çöker.",
+    "anim.coin.ready": "Ölç'e bas, para atılsın",
+    "anim.amp.title": "Genlik² = olasılık",
+    "anim.amp.hint": "Okun boyu genliktir. Ok dönüp bir kare çizer; karenin alanı (genliğin karesi) o sonucun çıkma olasılığıdır. Kesikli kare 1 birimdir ve iki karenin alanı toplamı her zaman ona eşittir.",
+    "anim.amp.replay": "▶ Tekrar oynat",
+    "anim.amp.sum": "Alanlar toplamı = {s} → olasılıklar toplamı %100",
+    "anim.amp.phase": "faz {d}° — kare alınınca kaybolur",
+    "anim.stepmode": "Adım adım (45°'lik duraklarla)",
+    "anim.step": "adım {i}/{n}",
 }
 
 EN: dict[str, str] = {
@@ -316,4 +327,15 @@ EN: dict[str, str] = {
     "m7.s3.expert": "1/T2 = 1/(2T1) + 1/T_φ. Dephasing damps x and y as e^{−t/T2}; z stays (pure phase noise).",
     "m7.s4.title": "Why error correction?", "m7.s4.body": "<p>An algorithm must finish before the qubits forget. Gates take ~20–50 ns; with T2 ~100 µs only a few thousand gates fit. Longer computations need <b>quantum error correction</b>: many physical qubits protect one “logical” qubit. Congratulations — you finished all the modules!</p>",
     "m7.s4.task": "", "m7.s4.expert": "Surface code: threshold ~1% error; a distance-d code uses ~d² physical qubits, logical error ~(p/p_th)^{(d+1)/2}.",
+    # live animations (v0.0.8)
+    "anim.coin.title": "Measurement = a loaded coin toss",
+    "anim.coin.hint": "The coin is loaded: the colours on the ring show how often each face comes up. The amplitudes set those odds. Once the coin lands the result is fixed and the qubit collapses to that state.",
+    "anim.coin.ready": "Press Measure to toss the coin",
+    "anim.amp.title": "Amplitude² = probability",
+    "anim.amp.hint": "The arrow's length is the amplitude. The arrow turns and sweeps out a square; the square's area (the amplitude squared) is the probability of that outcome. The dashed square is 1 unit, and the two areas always add up to it.",
+    "anim.amp.replay": "▶ Replay",
+    "anim.amp.sum": "Total area = {s} → probabilities add up to 100%",
+    "anim.amp.phase": "phase {d}° — squaring removes it",
+    "anim.stepmode": "Step by step (stops every 45°)",
+    "anim.step": "step {i}/{n}",
 }

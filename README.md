@@ -33,15 +33,16 @@ a live picture that reacts to what you do — and **anything on the screen can b
 - **Learn by doing.** Every module is a small lab: turn the qubit with gates, measure it, entangle two qubits, build circuits, run real algorithms.
 - **Nothing is hidden.** Its own small state-vector simulator (NumPy) means every number on screen is plain linear algebra you can follow — down to matrix × vector, row by row.
 - **Three explanation levels.** *Basic* uses everyday comparisons and no maths, *Standard* explains the ideas, *Expert* shows matrices, Dirac notation and formulas. Lessons, cards and panels all follow the level you pick.
+- **Live animations.** A measurement is a loaded coin toss whose ring shows the odds; an arrow (the amplitude) sweeps out a square whose area *is* the probability; every gate shades the slice of the sphere it turns through, and *Step by step* stops every 45°.
 - **A guided tour** on first start, a **glossary** of 48 concepts, and lessons whose tasks you can't fail to notice: solve one and the *Next* button turns green.
 
 ## Seven modules
 
 | # | Module | What you do |
 |---|---|---|
-| 1 | **Qubit and the Bloch sphere** | turn the arrow with gates and sliders, measure once or 1000 times, see the odds |
-| 2 | **Quantum gates** | watch matrix × vector row by row; X Y Z H S T S† T† and Rx/Ry/Rz; see interference (H·H = I) as paths that add up or cancel |
-| 3 | **Measurement and probability** | measure along Z, X or Y; watch the frequency close in on the probability as the shots grow |
+| 1 | **Qubit and the Bloch sphere** | turn the arrow with gates and sliders, toss the measurement coin, watch amplitude² become probability |
+| 2 | **Quantum gates** | watch matrix × vector row by row and the rotation step by step; X Y Z H S T S† T† and Rx/Ry/Rz; see interference (H·H = I) as paths that add up or cancel |
+| 3 | **Measurement and probability** | measure along Z, X or Y with the coin and the amplitude squares; watch the frequency close in on the probability as the shots grow |
 | 4 | **Entanglement** | two qubits, CNOT and Bell states; the single arrows vanish; measure one and the other is fixed |
 | 5 | **Circuit editor** | place gates and CNOTs on a 1–4 qubit grid, run it column by column, build Bell and GHZ states |
 | 6 | **Algorithms** | Deutsch (one query), Grover search with the mean line, quantum teleportation |

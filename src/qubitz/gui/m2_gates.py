@@ -11,6 +11,7 @@ from ..core import Qubit, rotate_vector
 from ..core.qubit import Gate, rotation_gate
 from ..core.register import ONE_QUBIT
 from . import theme
+from .anim import stepped
 from .bloch_widget import BlochSphere
 from .lesson import Step
 from .module_base import ModulePage, label
@@ -71,6 +72,9 @@ class GatesPage(ModulePage):
         r.addWidget(self.angle_lbl)
         r.addWidget(apply_b)
         self.stage.addLayout(r)
+        self.step_box = QCheckBox(self.text("anim.stepmode"))
+        self._explainable(self.step_box, "rotation", action=True)
+        self.stage.addWidget(self.step_box)
         self.hist_lbl = label("", "muted")
         self._explainable(self.hist_lbl, "history")
         self.stage.addLayout(self.row(
@@ -154,7 +158,15 @@ class GatesPage(ModulePage):
         self.sphere.clear_trail()
         self.sphere.set_axis(g.axis, label_.split("(")[0])
 
+        steps = max(1, round(abs(g.angle) / (math.pi / 4)))
+        slow = self.step_box.isChecked() and steps > 1
+
         def frame(u):
+            caption = ""
+            if slow:
+                u, i = stepped(u, steps)
+                caption = self.text("anim.step", i=i, n=steps)
+            self.sphere.set_sweep(start, g.axis, g.angle * u, caption)
             self.sphere.set_vector(rotate_vector(start, g.axis, g.angle * u), keep_trail=True)
 
         def done():
@@ -162,7 +174,10 @@ class GatesPage(ModulePage):
             self.sphere.set_axis(None)
             self._refresh(g, vin)
             self.notify("gate")
-        self.anim.run(GATE_MS, frame, done)
+        if slow:
+            self.anim.run(steps * 700, frame, done, ease=False)
+        else:
+            self.anim.run(GATE_MS, frame, done)
 
     def _z_toggled(self, on: bool) -> None:
         self.paths.set_z(on)

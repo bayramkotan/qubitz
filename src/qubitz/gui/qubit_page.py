@@ -18,6 +18,7 @@ from ..core.lessons import MODULE1, setup_state
 from ..i18n import t
 from . import theme
 from .explain import ExplainMixin, level
+from .anim import AmpSquare, CoinFlip
 from .bloch_widget import BlochSphere
 from .charts import Histogram, ProbBars
 
@@ -240,6 +241,10 @@ class QubitPage(ExplainMixin, QWidget):
         btns.addWidget(self.measure_btn)
         btns.addWidget(self.sample_btn)
         st.addLayout(btns)
+        self.coin = CoinFlip()
+        self.coin.ready_text = t("anim.coin.ready")
+        self._explainable(self.coin, "measurement")
+        st.addWidget(self.coin)
         out = QHBoxLayout()
         self.result_lbl = _label("", "result")
         self.result_lbl.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -248,6 +253,27 @@ class QubitPage(ExplainMixin, QWidget):
         out.addWidget(self.hist, 1)
         st.addLayout(out, 1)
         right.addWidget(st_card, 1)
+
+        amp_card, amp = _card()
+        amp_title = _label(t("anim.amp.title"), "h2")
+        self._explainable(amp_title, "amplitude")
+        amp.addWidget(amp_title)
+        amp_hint = _label(t("anim.amp.hint"), "muted")
+        amp.addWidget(amp_hint)
+        self.amp = AmpSquare()
+        self.amp.sum_text = t("anim.amp.sum")
+        self.amp.phase_text = t("anim.amp.phase")
+        self._explainable(self.amp, "amplitude")
+        amp.addWidget(self.amp)
+        self.amp_btn = QPushButton(theme.label(t("anim.amp.replay")))
+        self.amp_btn.setCursor(Qt.PointingHandCursor)
+        self.amp_btn.clicked.connect(self.amp.play)
+        self._explainable(self.amp_btn, "probability", action=True)
+        row = QHBoxLayout()
+        row.addWidget(self.amp_btn)
+        row.addStretch(1)
+        amp.addLayout(row)
+        right.addWidget(amp_card)
 
         # the right column scrolls instead of squeezing its cards when the window is short
         holder = QWidget()
@@ -307,22 +333,29 @@ class QubitPage(ExplainMixin, QWidget):
         self._refresh_history()
         self.sphere.clear_trail()
         self.sphere.set_axis(g.axis, name)
-        self._start_anim(lambda u: rotate_vector(start, g.axis, g.angle * u),
-                         int(GATE_MS / _speed()), target, "gate")
+        def path(u):
+            self.sphere.set_sweep(start, g.axis, g.angle * u)
+            return rotate_vector(start, g.axis, g.angle * u)
+        self._start_anim(path, int(GATE_MS / _speed()), target, "gate")
 
     def measure(self) -> None:
-        if self._anim:
+        if self._anim or self.coin.busy:
             return
         start = self.qubit.bloch()
         q = self.qubit.copy()
         r = q.measure(self.rng)
         end = (0.0, 0.0, 1.0) if r == 0 else (0.0, 0.0, -1.0)
         self.sphere.clear_trail()
-        color = theme.ZERO_TEXT if r == 0 else theme.ONE_TEXT
-        self.result_lbl.setText(f"<span style='color:{color}'>{t('st.result', r=r)}</span>")
-        self.history.append(f"M→{r}")
-        self._refresh_history()
-        self._start_anim(lambda u: slerp(start, end, u), int(MEASURE_MS / _speed()), q, "measure")
+        self.result_lbl.setText("")
+        self._set_busy(True)
+
+        def landed():
+            color = theme.ZERO_TEXT if r == 0 else theme.ONE_TEXT
+            self.result_lbl.setText(f"<span style='color:{color}'>{t('st.result', r=r)}</span>")
+            self.history.append(f"M→{r}")
+            self._refresh_history()
+            self._start_anim(lambda u: slerp(start, end, u), int(MEASURE_MS / _speed()), q, "measure")
+        self.coin.flip(r, landed)
 
     def sample(self) -> None:
         if self._anim:
@@ -371,7 +404,7 @@ class QubitPage(ExplainMixin, QWidget):
             self.qubit = target
             self.sphere.set_axis(None)
             self._set_busy(False)
-            self._refresh()
+            self._refresh(play=event in ("gate", "slider"), coin=event != "measure")
             self._update_done(event)
 
     def _set_busy(self, busy: bool) -> None:
@@ -402,7 +435,7 @@ class QubitPage(ExplainMixin, QWidget):
         self.history_lbl.setText(" → ".join(self.history[-14:]) if self.history
                                  else f"<i>{t('ctl.history.empty')}</i>")
 
-    def _refresh(self, sliders: bool = True) -> None:
+    def _refresh(self, sliders: bool = True, play: bool = False, coin: bool = True) -> None:
         q = self.qubit
         self.sphere.set_vector(q.bloch())
         a, b = q.canonical()
@@ -416,6 +449,10 @@ class QubitPage(ExplainMixin, QWidget):
             f"(x, y, z) = ({x:+.2f}, {y:+.2f}, {z:+.2f})")
         p0, p1 = q.probabilities()
         self.bars.set_probs(p0, p1)
+        if coin and not self.coin.busy:
+            self.coin.set_odds(p0)
+        self.amp.set_amps([("|0⟩", a, theme.ZERO, theme.ZERO_TEXT),
+                           ("|1⟩", b, theme.ONE, theme.ONE_TEXT)], play=play)
         self._refresh_history()
         lv = level()
         self.ket_lbl.setVisible(lv != "basic")

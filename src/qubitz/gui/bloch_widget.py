@@ -13,6 +13,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPainterPath, QPen,
                            QRadialGradient)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from ..core import rotate_vector
 from . import theme
 
 DEFAULT_YAW = -120.0
@@ -34,6 +35,7 @@ class BlochSphere(QWidget):
         self.trail: list[tuple[float, float, float]] = []
         self.axis: tuple[float, float, float] | None = None
         self.axis_label = ""
+        self.sweep = None        # (start vector, axis, swept angle, caption)
         self.yaw = DEFAULT_YAW
         self.pitch = DEFAULT_PITCH
         self._drag = None
@@ -51,11 +53,19 @@ class BlochSphere(QWidget):
 
     def clear_trail(self) -> None:
         self.trail = []
+        self.sweep = None
+        self.update()
+
+    def set_sweep(self, start, axis, angle: float, caption: str = "") -> None:
+        """Shade the slice of the sphere a gate has turned through so far."""
+        self.sweep = (start, axis, angle, caption) if axis else None
         self.update()
 
     def set_axis(self, axis, label: str = "") -> None:
         self.axis = axis
         self.axis_label = label
+        if axis is None:
+            self.sweep = None
         self.update()
 
     # ---- projection ---------------------------------------------------
@@ -98,6 +108,7 @@ class BlochSphere(QWidget):
         self._draw_circles(p, front=True)
         self._draw_axes(p, front=True)
         self._draw_rotation_axis(p)
+        self._draw_sweep(p)
         self._draw_trail(p)
         self._draw_guides(p)
         self._draw_arrow(p)
@@ -158,6 +169,50 @@ class BlochSphere(QWidget):
         p.setFont(f)
         p.setPen(QColor(theme.ACCENT))
         p.drawText(tip + QPointF(10, 4), self.axis_label)
+
+    def _draw_sweep(self, p) -> None:
+        """A translucent fan from the rotation axis to the arc the tip has drawn, plus the angle."""
+        if not self.sweep:
+            return
+        start, axis, angle, caption = self.sweep
+        n = math.sqrt(sum(c * c for c in axis)) or 1
+        a = tuple(c / n for c in axis)
+        d = sum(s * c for s, c in zip(start, a))
+        perp = math.sqrt(max(0.0, 1 - d * d))
+        if perp < 0.05 or abs(angle) < 1e-3:
+            return
+        centre = tuple(d * c for c in a)
+        steps = max(2, int(abs(angle) / math.radians(4)))
+        arc = [rotate_vector(start, a, angle * k / steps) for k in range(steps + 1)]
+        path = QPainterPath(self._pt(centre))
+        for v in arc:
+            path.lineTo(self._pt(v))
+        path.closeSubpath()
+        fill = QColor(theme.ACCENT)
+        fill.setAlpha(55)
+        edge = QColor(theme.ACCENT)
+        edge.setAlpha(150)
+        p.setPen(QPen(edge, 1.2))
+        p.setBrush(fill)
+        p.drawPath(path)
+        p.drawLine(self._pt(centre), self._pt(start))
+        mid = rotate_vector(start, a, angle / 2)
+        lab = self._pt(tuple(c + (m - c) * 0.55 for c, m in zip(centre, mid)))
+        f = QFont(self.font())
+        f.setBold(True)
+        f.setPointSizeF(10.5 * theme.SCALE)
+        p.setFont(f)
+        text = f"{abs(math.degrees(angle)):.0f}°" + (f"  {caption}" if caption else "")
+        fm = p.fontMetrics()
+        box = QRectF(lab.x() - fm.horizontalAdvance(text) / 2 - 6, lab.y() - 11,
+                     fm.horizontalAdvance(text) + 12, 22)
+        bg = QColor(theme.CARD)
+        bg.setAlpha(215)
+        p.setPen(Qt.NoPen)
+        p.setBrush(bg)
+        p.drawRoundedRect(box, 6, 6)
+        p.setPen(QColor(theme.TEXT))
+        p.drawText(box, Qt.AlignCenter, text)
 
     def _draw_trail(self, p) -> None:
         n = len(self.trail)

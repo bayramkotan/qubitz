@@ -46,6 +46,9 @@ def window(theme_key: str) -> MainWindow:
 
 def save(w, name: str, popup=None) -> None:
     QTest.qWait(250)
+    from qubitz.gui.anim import AmpSquare
+    for a in w.findChildren(AmpSquare):   # show the finished picture, not a frame mid-play
+        a.tween.finish()
     pix = w.grab()
     if popup is not None and popup.isVisible():
         p = QPainter(pix)
