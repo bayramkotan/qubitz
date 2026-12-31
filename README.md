@@ -114,6 +114,17 @@ qubitz --lang tr state -g H          # Turkish output
 qubitz -v                            # version
 ```
 
+For research-grade work there is the **`qubitz-rs`** simulator (Rust, no dependencies; `cargo install qubitz` or a download from the releases):
+up to 28 qubits, OpenQASM 2/3, shots with a seed, mid-circuit measurement and `if`, expectation values of Pauli sums,
+reduced Bloch vectors, entanglement entropy, fidelity, unitaries — every command with `-f json` / `-f csv`.
+
+```bash
+qubitz-rs run "h 0; cx 0 1; measure" --shots 10000 --seed 7
+qubitz-rs expect bell.qasm "Z0 Z1" "0.5*X0X1 - 0.5*Y0Y1"
+qubitz-rs entropy ghz.qasm --cut 0,1 -f json
+qubitz-rs draw teleport.qasm
+```
+
 ## Themes and languages
 
 Seven themes, switchable live from the header — Classic, Paper, Night, Nord, Amber, Lab and Rose — each with its own bundled font pair

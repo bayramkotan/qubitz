@@ -1,7 +1,21 @@
-//! qubitz — single-qubit state-vector core.
+//! qubitz — quantum circuit simulator: the engine of the qubitz app.
 //!
-//! Mirrors the Python core of the qubitz app: the same gates and the same
-//! numbers. No dependencies.
+//! * [`Circuit`] / [`StateVector`]: n-qubit state-vector simulation (up to 28 qubits),
+//!   40 gates, mid-circuit measurement, reset, `if (c == k)`, shots with a seed.
+//! * [`qasm`]: OpenQASM 2.0 (custom `gate` definitions, broadcasting) and the common part of
+//!   OpenQASM 3, plus a one-line shorthand `"h 0; cx 0 1; measure"`; export to OpenQASM 2.0.
+//! * analysis: expectation values of Pauli sums, reduced Bloch vectors, purity,
+//!   entanglement entropy, fidelity, unitary matrix.
+//! * [`Qubit`]: the single-qubit model of the desktop app (gates as Bloch-sphere rotations).
+//!
+//! No dependencies.
+//!
+//! ```
+//! use qubitz::{qasm, Rng};
+//! let c = qasm::parse_any("h 0; cx 0 1; measure", None).unwrap();
+//! let r = c.run(1000, &mut Rng::seeded(1)).unwrap();
+//! assert!(r.counts.keys().all(|k| k == "00" || k == "11"));
+//! ```
 //!
 //! ```
 //! use qubitz::Qubit;
@@ -10,6 +24,17 @@
 //! let (p0, p1) = q.probabilities();
 //! assert!((p0 - 0.5).abs() < 1e-12 && (p1 - 0.5).abs() < 1e-12);
 //! ```
+
+pub mod circuit;
+pub mod cli;
+pub mod expr;
+pub mod gates_n;
+pub mod linalg;
+pub mod qasm;
+pub mod sim;
+
+pub use circuit::{Circuit, Counts, Op};
+pub use sim::StateVector;
 
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 use std::time::{SystemTime, UNIX_EPOCH};
