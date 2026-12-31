@@ -17,6 +17,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QPainter, QPain
                            QRadialGradient)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from ..core.timing import face_up, landing_angle, smooth as _smooth, stepped
 from . import theme
 
 
@@ -32,11 +33,6 @@ def _font(w: QWidget, pt: float, bold: bool = False, mono: bool = False) -> QFon
     f.setPointSizeF(pt * theme.SCALE)
     f.setBold(bold)
     return f
-
-
-def _smooth(u: float) -> float:
-    u = max(0.0, min(1.0, u))
-    return 0.5 - 0.5 * math.cos(math.pi * u)
 
 
 class Tween:
@@ -354,26 +350,6 @@ class AmpSquare(QWidget):
             p.setPen(QColor(theme.MUTED))
             p.drawText(QRectF(0, h - foot, w, foot), Qt.AlignCenter, self.sum_text.format(s=f"{total:.3f}"))
         p.end()
-
-
-def landing_angle(result: int, half_turns: int = 8) -> float:
-    """Total spin of a toss: an even number of half turns leaves face 0 up, odd leaves face 1."""
-    return (half_turns + (1 if result else 0)) * math.pi
-
-
-def face_up(angle: float) -> int:
-    return 0 if math.cos(angle) >= 0 else 1
-
-
-def stepped(u: float, steps: int, move: float = 0.6) -> tuple[float, int]:
-    """Map linear u to a stop-and-go progress: each step moves, then holds.
-
-    Returns (progress 0..1, index of the current step starting at 1)."""
-    steps = max(1, steps)
-    seg = min(u * steps, steps - 1e-9)
-    i = int(seg)
-    f = seg - i
-    return (i + _smooth(f / move)) / steps, i + 1
 
 
 __all__ = ["AmpSquare", "CoinFlip", "Tween", "face_up", "landing_angle", "stepped"]

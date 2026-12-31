@@ -1,7 +1,7 @@
-"""Timing helpers of the live animations (no window needed)."""
+"""Timing curves of the live animations (Qt-free, no window needed)."""
 import math
 
-from qubitz.gui.anim import face_up, landing_angle, stepped
+from qubitz.core.timing import face_up, landing_angle, stepped
 
 
 def test_coin_lands_on_the_measured_face():
